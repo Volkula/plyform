@@ -176,6 +176,7 @@ export const crests = {
   heart: 'Сердце',
   orbit: 'Компас',
   night: 'Дракон',
+  lyre: 'Лира',
 }
 export function team(p) {
   const names = p.caption.trim().split(/\s+/)
@@ -184,7 +185,12 @@ export function team(p) {
     Array.from({ length: p.count }, (_, id) => ({
       id,
       name: names[id] || String(id + 1),
-      icon: p.kit === 'enemy' ? 'ghost' : Object.keys(crests)[id % 7],
+      icon:
+        names[id]?.toUpperCase() === 'БАРД'
+          ? 'lyre'
+          : p.kit === 'enemy'
+            ? 'ghost'
+            : Object.keys(crests)[id % 7],
     }))
   )
 }
@@ -197,6 +203,44 @@ const polygon = (x, y, r, n = 64, start = 0) =>
 const hole = (x, y, w, h = w, kind = 'circle') => ({ x, y, w, h, kind, auto: true })
 const local = (path, x, y, s) => path.map(([u, v]) => [x + u * s, y + v * s])
 export function emblem(id, x, y, r) {
+  if (id === 'lyre') {
+    const side = [
+      [0, 8],
+      [4, 7],
+      [7, 4],
+      [8, 1],
+      [8, -4],
+      [10, -8],
+      [8, -10],
+      [6, -9],
+      [5, -6],
+      [6, -1],
+      [5, 2],
+      [3, 4],
+      [0, 5],
+    ]
+    return [
+      loop([
+        ...side,
+        ...side
+          .slice(1, -1)
+          .reverse()
+          .map(([a, b]) => [-a, b]),
+      ]),
+      [
+        [-5, -6],
+        [5, -6],
+      ],
+      ...[-3, 0, 3].map((a) => [
+        [a, -6],
+        [a, a ? 4 : 5],
+      ]),
+      [
+        [-3, 10],
+        [3, 10],
+      ],
+    ].map((g) => local(g, x, y, r / 10))
+  }
   const n = {
     sunwheel: 'compass',
     dahlia: 'crystals',

@@ -46,3 +46,13 @@ test('hour changes wheel pose without changing engravings', () => {
   assert.equal(b.turn, Math.PI / 2)
   assert.deepEqual(a.tool, b.tool)
 })
+test('bard uses a lyre and preserves deliberately selected crests', () => {
+  for (const id of ['spire', 'order', 'folio', 'ribbon'])
+    assert.equal(team(example(id)).find((m) => m.name.toUpperCase() === 'БАРД').icon, 'lyre')
+  const p = example('spire')
+  p.team = team(p)
+  p.team[3].icon = 'ghost'
+  assert.equal(parseProject(JSON.stringify(p)).team[3].icon, 'lyre')
+  p.team[3].manualIcon = true
+  assert.equal(parseProject(JSON.stringify(p)).team[3].icon, 'ghost')
+})

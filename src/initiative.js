@@ -104,6 +104,7 @@ export function initiative(current, open) {
       if (e.target.value === 'own') return
       delete row.lines
       row.icon = e.target.value
+      row.manualIcon = true
       draw()
       return
     }

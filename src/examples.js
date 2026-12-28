@@ -120,7 +120,7 @@ export function example(id, t = 3) {
         .map((name, id) => ({
           id,
           name,
-          icon: ['star', 'shield', 'gem', 'heart', 'night', 'orbit'][id % 6],
+          icon: name === 'Бард' ? 'lyre' : ['star', 'shield', 'gem', 'heart', 'night', 'orbit'][id % 6],
         }))
     Object.assign(p, { kit: id, caption, count, unit, depth: 23, handle: false, cols: 0, rows: 0 })
   }

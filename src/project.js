@@ -163,6 +163,15 @@ export function parseProject(text) {
         )
         for (const member of p.team) {
           if (member.lines !== undefined) image(member.lines)
+          if (
+            p.kit === 'spire' &&
+            member.id === 3 &&
+            member.name === 'БАРД' &&
+            member.icon === 'ghost' &&
+            !member.lines &&
+            !member.manualIcon
+          )
+            member.icon = 'lyre'
           check(Number.isInteger(member.id) && member.id >= 0 && member.id < 16)
           check(
             typeof member.name === 'string' &&
