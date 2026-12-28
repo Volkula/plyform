@@ -2,6 +2,7 @@ import './style.css'
 import { guide } from './guide.js'
 import { dialEditor, shellOptions } from './dial-editor.js'
 import { arrangements } from './sculpt.js'
+import { example } from './examples.js'
 import { library } from './gallery.js'
 import { initiative } from './initiative.js'
 import { recipe, kitRange, isRack, team } from './kits.js'
@@ -288,6 +289,7 @@ function sidebar() {
   tree.innerHTML = `<div class="block">
   ${head('<div class="row">Детали <span class="count">' + parts.length + '</span></div>', btn('tree', X, '', 'mobile tree', 'Закрыть'))}
   ${btn('initiative', ListOrdered, 'Трекер инициативы', 'full bordered createCounter')}
+  ${btn('counters', Dices, 'Счётчик', 'full bordered createCounter')}
   <div><div class="item root ${active ? '' : 'active'}">${btn('root', Box, 'Вся сборка', 'pick')}</div>
   <div class="treeList">${parts
     .map(
@@ -297,7 +299,7 @@ function sidebar() {
     )
     .join('')}</div></div>
   ${btn('add', Plus, 'Добавить деталь', 'full add')}
-  ${btn('counters', Dices, 'Счётчик', 'full bordered createCounter')}</div>
+</div>
   <div class="block group">${btn('templates', LayoutGrid, 'Шаблоны') + btn('file', FolderOpen, 'Проект') + btn('help', BookOpen, 'Как работать')}</div>`
 }
 const globalFields = () =>
@@ -1587,3 +1589,19 @@ document.addEventListener('keydown', (e) => {
 })
 new ResizeObserver(() => draw()).observe($('#workspace'))
 update()
+// These entry points stage a draft. Opening a link must never overwrite the saved assembly.
+const launch = new URLSearchParams(window.location.search).get('tool')
+if (launch === 'initiative' || launch === 'library') action(launch)
+if (launch === 'dials') {
+  if (p.type === 'counter') action('dialEditor')
+  else {
+    const sample = {
+      ...example('paws', p.t),
+      kerf: p.kerf,
+      fit: p.fit,
+      sheetW: p.sheetW,
+      sheetH: p.sheetH,
+    }
+    dialEditor(sample, (settings) => openProject({ ...sample, ...settings }), true)
+  }
+}

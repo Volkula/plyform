@@ -3,6 +3,20 @@ import assert from 'node:assert/strict'
 import { compute, preset, clipArt, rect, layout, artLines } from '../src/model.js'
 import { svg, dxf, readVector } from '../src/io.js'
 import { parseProject } from '../src/project.js'
+test('discard repeated vertices after micrometre rounding before clipping', () => {
+  const line = [
+    [2, 7],
+    [2, 4],
+    [2.0000001, 4],
+    [5, 1],
+    [8, 4],
+    [8, 7],
+  ]
+  assert.deepEqual(
+    clipArt([line], [rect(0, 0, 10, 10)]),
+    clipArt([line.filter((_, i) => i !== 2)], [rect(0, 0, 10, 10)]),
+  )
+})
 test('trim open engraving at panel edge and hole', () => {
   const got = clipArt(
     [

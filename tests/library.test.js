@@ -8,7 +8,7 @@ import { mesh } from '../src/mesh.js'
 for (const t of [3, 4])
   test('entire project library · ' + t + ' mm', () => {
     assert.equal(catalogue.length, new Set(catalogue.map((k) => k.id)).size)
-    assert.ok(catalogue.length >= 60)
+    assert.ok(catalogue.length >= 100)
     for (const k of catalogue) {
       const p = parseProject(JSON.stringify(example(k.id, t)))
       const parts = compute(p)

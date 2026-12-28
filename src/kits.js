@@ -1,3 +1,4 @@
+import { talisman, medallionRim, skyline, figures, etchFigure } from './fantasy.js'
 import { lettering } from './lettering.js'
 import { motif } from './counter.js'
 
@@ -12,6 +13,9 @@ family(
   'Кубики',
   'Склейте дно и рамки стопкой. Верхнюю крышку оставьте съёмной, удерживайте резинкой. Задайте диаметр гнезда по описанной окружности кубика с запасом. Глубина округляется вверх до целого числа слоёв.',
   [
+    ['sunwheel', 'Футляр · колесо времени', 'ЭПОХА'],
+    ['dahlia', 'Футляр · георгин', 'РАССВЕТ'],
+    ['tidal', 'Футляр · морская звезда', 'ПРИЛИВ'],
     ['honey', 'Соты · семь кубиков', 'УЛЕЙ'],
     ['blade', 'Меч семи клятв', 'КЛЯТВА', 7],
     ['barrel', 'Бочонок удачи', 'ЭЛЬ'],
@@ -38,6 +42,9 @@ family(
   'Мастер',
   'Соедините соседние створки свободными петлями из шнура через парные отверстия. Поставьте ширму зигзагом. На модели она разложена в линию.',
   [
+    ['cathedral', 'Ширма · готические своды', 'СОБОР', 3, 150],
+    ['bastion', 'Ширма · бастион', 'КАРАУЛ', 4, 132],
+    ['pagoda', 'Ширма · пагода', 'ВОСТОК', 3, 157],
     ['night', 'Ширма · ночной дозор', 'ДОЗОР', 3, 166],
     ['crystal', 'Ширма · цитадель', 'ЦИТАДЕЛЬ', 4, 128],
     ['coast', 'Ширма · атлас морей', 'АТЛАС', 3, 185],
@@ -59,6 +66,11 @@ family(
   'Маркеры',
   'Одно слово на жетон. Для одинаковых подписей оставьте одно слово. Выберите отдельную деталь, чтобы добавить рисунок.',
   [
+    ['flask', 'Зелья алхимика', 'ЯД СИЛА ЛЁД ОГОНЬ', 4, 44],
+    ['elven', 'Листья эльфов', 'ДУХ ЛЕС СОН МИР', 4, 46],
+    ['skull', 'Черепа проклятия', 'РОК', 4, 35],
+    ['raven', 'Совы ночи', 'НОЧЬ', 3, 44],
+    ['spring', 'Капли источника', 'МАНА', 6, 34],
     ['star', 'Вдохновение', 'ИСКРА', 4, 38],
     ['heart', 'Очки жизни', 'ЖИЗНЬ', 6, 32],
     ['shield', 'Броня', 'БРОНЯ', 4, 36],
@@ -72,6 +84,9 @@ family(
   'Кубики',
   'Склейте оправу с основанием. В центр положите один кубик. Верхний слой выступает над дном на толщину фанеры.',
   [
+    ['sunburst', 'Оправа · солнечные часы', 'ПОЛДЕНЬ', 1, 25],
+    ['orchid', 'Оправа · орхидея', 'ИСКРА', 1, 22],
+    ['shellfish', 'Оправа · ракушка', 'МОРЕ', 1, 28],
     ['inspire', 'Жетон с гнездом · солнце', 'ВДОХНОВЕНИЕ', 1, 23],
     ['oath', 'Медальон паладина', 'КЛЯТВА', 1, 26],
   ],
@@ -81,6 +96,10 @@ family(
   'Ландшафт',
   'Вставьте силуэт в подставку. Паз учитывает толщину фанеры и зазор. Перед серийной резкой проверьте посадку калибром.',
   [
+    ['fungus', 'Грибной лес', '', 3, 47],
+    ['portal', 'Портал перемещения', '', 1, 86],
+    ['shards', 'Кристальные скалы', '', 2, 66],
+    ['oak', 'Священная роща', '', 2, 72],
     ['pine', 'Хвойная роща', '', 3, 48],
     ['gate', 'Врата крепости', '', 1, 115],
     ['ruin', 'Разрушенная стена', '', 1, 112],
@@ -96,6 +115,10 @@ family(
   'Миниатюры',
   'Вставьте фигурки в подставки. Для своей команды впишите имена через пробел. Добавьте личный знак в гравировке.',
   [
+    ['lynx', 'Рысь следопыта', 'РЫСЬ', 1, 38],
+    ['imp', 'Бесенята', '', 3, 32],
+    ['batling', 'Крылатый страж', 'НОЧЬ', 1, 44],
+    ['ronin', 'Странник в соломенной шляпе', 'ПУТЬ', 1, 42],
     ['mage', 'Звездочёт', 'МЕРЛИН', 1, 35],
     ['knight', 'Орден щита', 'СТРАЖ', 2, 36],
     ['ghost', 'Призраки', 'ТЕНЬ', 3, 31],
@@ -145,6 +168,12 @@ const hole = (x, y, w, h = w, kind = 'circle') => ({ x, y, w, h, kind, auto: tru
 const local = (path, x, y, s) => path.map(([u, v]) => [x + u * s, y + v * s])
 export function emblem(id, x, y, r) {
   const n = {
+    sunwheel: 'compass',
+    dahlia: 'crystals',
+    tidal: 'dragon',
+    cathedral: 'crystals',
+    bastion: 'dragon',
+    pagoda: 'compass',
     night: 'dragon',
     crystal: 'crystals',
     coast: 'compass',
@@ -301,7 +330,18 @@ export function kitParts(p, panel, rounded) {
       )
     } else {
       const r = w / 2
-      if (id === 'honey') {
+      const rim = medallionRim(id, r)
+      if (rim) {
+        shape = rim.shape
+        marks.push(rim.border, circle(r, r, r * 0.795))
+        for (let i = 0; i < 16; i++) {
+          const a = (2 * pi * i) / 16
+          if (Math.sin(a) < 0.58)
+            marks.push(
+              loop(polygon(r + 0.68 * r * Math.cos(a), r + 0.68 * r * Math.sin(a), r * 0.05, 4, a)),
+            )
+        }
+      } else if (id === 'honey') {
         shape = polygon(r, r, r, 6)
         marks.push(loop(polygon(r, r, r - 4, 6)), loop(polygon(r, r, r - 7, 6)))
       } else if (id === 'guard') {
@@ -353,9 +393,14 @@ export function kitParts(p, panel, rounded) {
           u * 0.56,
         ),
       ]
-      add('screen' + i, 'Створка ' + (i + 1), 2, [i * (u + 6), 0, 0], u, h, {
+      const skylinePart = skyline(id, u, h, i, count)
+      const height = skylinePart?.height || h
+      add('screen' + i, 'Створка ' + (i + 1), 2, [i * (u + 6), 0, 0], u, height, {
+        outline: skylinePart?.outline,
         cuts,
-        engrave: marks,
+        engrave: skylinePart
+          ? [...skylinePart.marks, ...marks.map((g) => g.map(([x, y]) => [x, y + height - h]))]
+          : marks,
         r: 6,
       })
     }
@@ -371,15 +416,22 @@ export function kitParts(p, panel, rounded) {
       let shape = polygon(r, r, r),
         marks = [],
         cuts = []
+      const charm = talisman(id, w, label(i))
+      if (charm) {
+        add('token' + i, 'Метка ' + (i + 1), 1, [x, 0, z], w, w, charm)
+        continue
+      }
       if (ring) {
         cuts.push(hole(r, r + 3, u))
         marks = [circle(r, r, r - 1.6), ...lettering(label(i), r, 7, 3.6, w * 0.45)]
       } else if (socket) {
+        const mount = medallionRim(id, r)
+        if (mount) shape = mount.shape
         if (id === 'oath') shape = polygon(r, r, r, 8, pi / 8)
         add('socket' + i, 'Подложка', 1, [x, 0, z], w, w, { outline: [shape] })
         cuts.push(hole(r, r + 3, u))
         marks = [
-          circle(r, r, r * 0.87),
+          mount ? mount.border : circle(r, r, r * 0.87),
           circle(r, r + 3, u / 2 + 2),
           ...lettering(caption, r, r * 0.36, 3.3, w * 0.56),
         ]
@@ -432,12 +484,15 @@ export function kitParts(p, panel, rounded) {
       const path =
         rack && p.kit === 'order'
           ? [profiles.banner, profiles.turn, profiles.guild, profiles.notch][member.id % 4]
-          : profiles[id] || profiles.banner
+          : figures[id] || profiles[id] || profiles.banner
       const outline = path.map(([a, b]) => [a * u, t + b * h])
       outline.push([(u + tab) / 2, t], [(u + tab) / 2, 0], [(u - tab) / 2, 0], [(u - tab) / 2, t])
       const cuts = [],
         marks = []
-      if (rack || pawn) {
+      if (figures[id]) {
+        marks.push(...etchFigure(id, u, h, t, cuts))
+        if (pawn) marks.push(...lettering(label(i), u / 2, h * 0.79, u * 0.13, u * 0.48))
+      } else if (rack || pawn) {
         marks.push(
           ...emblem(rack ? member.icon : id, u / 2, h * (id === 'mage' ? 0.57 : 0.46), u * 0.21),
         )

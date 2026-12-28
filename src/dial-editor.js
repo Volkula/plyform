@@ -9,7 +9,7 @@ export const shellOptions = (p) =>
   Object.entries(shells)
     .map(([id, title]) => `<option value="${id}" ${id === p.shell ? 'selected' : ''}>${title}</option>`)
     .join('')
-export function dialEditor(p, accept) {
+export function dialEditor(p, accept, fresh = false) {
   const k = p.diameter / 50
   let slots = placements(p),
     shell = p.shell,
@@ -39,11 +39,11 @@ export function dialEditor(p, accept) {
    )
    .join('')}
  <label><input type="checkbox" class="snapDial" checked> Сетка 1 мм</label><div class="warn" role="status"></div>
- <small>Тяните диск за голубую область. Перемещайте окошко за оранжевую цифру. Центр координат отмечен крестом. Угол отсчитывается вправо и по часовой стрелке. В ручной раскладке у каждого диска своё окно и задняя прорезь для пальца.</small>`,
+ <small>${fresh ? 'Открытие заменит сборку. Вернуться можно через Ctrl+Z. ' : ''}Тяните диск за голубую область. Перемещайте окошко за оранжевую цифру. Центр координат отмечен крестом. Угол отсчитывается вправо и по часовой стрелке. В ручной раскладке у каждого диска своё окно и задняя прорезь для пальца.</small>`,
       button('fit', 'Вписать') +
         button('reset', 'Сбросить') +
         button('close', 'Отмена') +
-        button('apply', 'Применить', 'primary'),
+        button('apply', fresh ? 'Открыть как новый проект' : 'Применить', 'primary'),
     ),
     act,
   )
@@ -55,7 +55,7 @@ export function dialEditor(p, accept) {
     const w = g.w / k,
       h = g.h / k
     if (fit) paper.setAttribute('viewBox', [x0 - 38, y0 - 38, w + 76, h + 76].join(' '))
-    let warning = collision(slots)
+    const warning = collision(slots)
     find('.warn').textContent = warning
     find('[data-op=apply]').disabled = !!warning
     find('.dialStats').textContent = `№ ${current + 1} · корпус ${round(g.w)} × ${round(g.h)} мм`

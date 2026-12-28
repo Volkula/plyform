@@ -69,6 +69,12 @@ for (const [id, name, type, w, d, h, cols, rows, handle = false] of [
 const picks = [
   'paws',
   'order',
+  'cathedral',
+  'dahlia',
+  'raven',
+  'portal',
+  'flask',
+  'lynx',
   'wings',
   'lotus',
   'watch',

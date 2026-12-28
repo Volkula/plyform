@@ -370,7 +370,12 @@ export function clipArt(paths, shape) {
   if (!paths.length || !shape.length) return []
   const c = new C.Clipper(),
     tree = new C.PolyTree()
-  if (!c.AddPaths(paths.map(vec), C.PolyType.ptSubject, false)) return []
+  // An open path can have consecutive points that coincide after rounding.
+  // Remove zero-length edges before passing paths into Clipper.
+  const clean = paths
+    .map((path) => vec(path).filter(({ X, Y }, i, g) => !i || X !== g[i - 1].X || Y !== g[i - 1].Y))
+    .filter((g) => g.length > 1)
+  if (!c.AddPaths(clean, C.PolyType.ptSubject, false)) return []
   c.AddPaths(shape.map(vec), C.PolyType.ptClip, true)
   c.Execute(C.ClipType.ctIntersection, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero)
   return C.Clipper.OpenPathsFromPolyTree(tree).map(mm)
