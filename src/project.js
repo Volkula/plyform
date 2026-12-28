@@ -1,3 +1,4 @@
+import { recipe, kitRange } from './kits.js'
 import { weight } from './counter.js'
 import { preset } from './model.js'
 export function parseProject(text) {
@@ -102,8 +103,19 @@ export function parseProject(text) {
     }
   }
   check(
-    p.version === 1 && ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge', 'counter'].includes(p.type),
+    p.version === 1 &&
+      ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge', 'counter', 'kit'].includes(p.type),
   )
+  if (p.type === 'kit') {
+    const k = recipe(p.kit)
+    check(k)
+    label(p.caption)
+    n(p.count, 1, 16)
+    check(Number.isInteger(p.count))
+    n(p.depth, 3, 50)
+    const [lo, hi] = kitRange(k)
+    n(p.unit, lo, hi)
+  }
   if (p.type === 'counter') {
     check(Number.isInteger(p.digits) && p.digits >= 1 && p.digits <= 7)
     if (p.scales !== undefined)

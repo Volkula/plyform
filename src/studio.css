@@ -3,6 +3,110 @@
   max-height: 94dvh;
   overflow: auto;
 }
+.catalogue {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: min(76dvh, 760px);
+}
+.catalogue input {
+  flex: 1;
+}
+.filters {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.filters button {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 0 8px;
+}
+.cards {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr));
+  gap: 12px;
+  overflow: auto;
+  align-content: start;
+  padding: 3px 5px 12px 3px;
+}
+.empty {
+  grid-column: 1/-1;
+  padding: 25px;
+  text-align: center;
+  color: var(--mute);
+}
+.sample {
+  position: relative;
+  min-width: 0;
+}
+.openCard {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  justify-content: start;
+  align-items: start;
+  white-space: normal;
+  text-align: left;
+  width: 100%;
+  height: 100%;
+  padding: 0 0 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.openCard:hover {
+  background: white;
+  border-color: var(--hot);
+  box-shadow: var(--shadow);
+}
+.openCard canvas {
+  width: 100%;
+  height: auto;
+  background: linear-gradient(155deg, #faf9f6, #f0ede7);
+  margin-bottom: 7px;
+}
+.openCard b,
+.openCard small {
+  margin: 0 11px;
+}
+.star {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  background: #ffffffd9;
+  border-radius: 50%;
+  font-size: 18px;
+  min-height: 28px;
+  width: 28px;
+  padding: 0;
+}
+.star[aria-pressed='true'] {
+  color: #cf5719;
+}
+@media (max-width: 600px) {
+  .catalogue {
+    padding: 8px;
+  }
+  .cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .filters {
+    flex-wrap: nowrap;
+    overflow: auto;
+    flex-shrink: 0;
+  }
+  .catalogue input {
+    width: 100%;
+    flex-basis: 100%;
+  }
+  .openCard b {
+    font-size: 12px;
+  }
+}
 .studioHead,
 .studioFoot,
 #studio .row,

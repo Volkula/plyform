@@ -188,12 +188,13 @@ function shell(p, geo, rounded, gap = 0) {
   }
   return rounded(d, d, w - 2 * d, h - 2 * d, 13 * k - d)
 }
+export const motif = (id) => ({ dragon, crystals, compass })[id]()
 function decoration(p, geo, rounded) {
   const { w, h, centers, windows, k, pair } = geo
   const paths = []
   if (p.design !== 'plain') {
     paths.push(closed(shell(p, geo, rounded, 1.65)), closed(shell(p, geo, rounded, 2.6)))
-    const pattern = { dragon, crystals, compass }[p.design]()
+    const pattern = motif(p.design)
     for (const [cx, cy] of centers) {
       const scale = k * (pair ? 1 : 0.72)
       const mirror = cx > w / 2 ? -1 : 1

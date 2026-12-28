@@ -1,4 +1,5 @@
 import C from 'clipper-lib'
+import { kitParts } from './kits.js'
 import { lettering } from './lettering.js'
 import { counterDefaults, counterParts } from './counter.js'
 
@@ -159,7 +160,8 @@ export function partsOf(p) {
   const { w, h, d, t } = p,
     list = []
   const add = (...args) => list.push(panel(...args))
-  if (p.type === 'counter') {
+  if (p.type === 'kit') list.push(...kitParts(p, panel, rounded))
+  else if (p.type === 'counter') {
     list.push(...counterParts(p, panel, rounded))
   } else if (p.type === 'hinge') {
     // The pivot sits in the 26 mm gap between leaves. The pin is purchased stock.
@@ -200,6 +202,7 @@ export function partsOf(p) {
       if (p.type === 'hinge' && a.moving) item.pivot = { y: 24, z: d + 13, angle: p.angle }
       if (p.type === 'hinge' && a.id.startsWith('lug') && item.cuts !== a.cuts)
         item.cuts = [a.cuts[0], ...item.cuts]
+      if (a.kitPart && a.cuts.length && item.cuts !== a.cuts) item.cuts = [...a.cuts, ...item.cuts]
       if (p.handle && ['front', 'back'].includes(item.id)) {
         const width = Math.min(56, item.w * 0.26),
           height = Math.min(16, item.h * 0.19)
@@ -249,6 +252,8 @@ export function snap(part, edge, t, id) {
 }
 function joint(a, b, p) {
   if (a.counter && b.counter) return
+  if (a.kitPart && b.kitPart && (a.id === 'rail' || a.id.startsWith('foot')) && b.id.startsWith('piece'))
+    return
   if (!!a.pivot !== !!b.pivot) return
   const lo = a.pos.map((x, i) => Math.max(x, b.pos[i]))
   const hi = a.end.map((x, i) => Math.min(x, b.end[i]))
@@ -400,6 +405,7 @@ function finish(q, p) {
   q.tool = offset(q.paths, p.kerf / 2)
   q.flatTool = flatten(q, q.tool)
   q.flatRisks = flatten(q, q.risks)
+  if (q.kitPart && q.engrave?.length) q.engrave = clipArt(q.engrave, flatten(q, q.paths))
   q.originalMarks = q.engrave || []
   if (q.art?.length || q.hideMarks) {
     const custom = clipArt((q.art || []).flatMap(artLines), flatten(q, q.paths))

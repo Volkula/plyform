@@ -1,4 +1,7 @@
 import './style.css'
+import { library } from './gallery.js'
+import { recipe, kitRange } from './kits.js'
+import { camera } from './preview.js'
 import { preview, vectorPreview } from './preview.js'
 import { studio, engraving } from './studio.js'
 import { dragDelta, place, handlePoints } from './drag.js'
@@ -59,6 +62,7 @@ import {
 } from 'lucide'
 import {
   compute,
+  partsOf,
   preset,
   panel,
   snap,
@@ -215,6 +219,7 @@ function history(from, to) {
   persist()
 }
 function initialView() {
+  if (p.type === 'kit') return { ...viewDefault(), ...camera(partsOf(p)) }
   return p.type === 'counter' ? { ...viewDefault(), az: 0.07, el: 1.24 } : viewDefault()
 }
 function resetView() {
@@ -265,6 +270,7 @@ function header() {
   <div class="row">${btn('undo', Undo2, '', '', 'Отменить · Ctrl+Z', !undo.length)}${btn('redo', Redo2, '', 'optional', 'Повторить · Ctrl+Y', !redo.length)}</div>
   <small class="row saved" title="Хранится в этом браузере">${icon(saved ? CloudCheck : TriangleAlert)}${saved ? 'Сохранено локально' : 'Сохраните в файл'}</small>
   ${space}${btn('help', CircleHelp, '', 'desktop', 'Справка')}
+  ${btn('library', LayoutGrid, '<span class="caption">Библиотека</span>', 'bordered', 'Библиотека проектов')}
   ${btn('import', Upload, '<span class="caption">Импорт</span>', 'bordered', 'Импорт SVG, DXF или проекта')}
   ${btn('export', Download, '<span class="caption">Экспорт</span>', 'primary', 'Экспорт')}
   ${btn('settings', SlidersHorizontal, '', 'mobile', 'Параметры')}`
@@ -405,6 +411,41 @@ function properties() {
   } else if (p.type === 'counter' && (!q || q.counter)) {
     if (q) html += block('', head(esc(q.name)) + btn('root', Box, 'Вся сборка', 'bordered full'))
     html += counterSettings()
+  } else if (!q && p.type === 'kit') {
+    const k = recipe(p.kit),
+      [min, max] = kitRange(k)
+    const title =
+      {
+        screen: 'Ширина створки',
+        ring: 'Внутренний Ø',
+        coin: 'Диаметр',
+        socket: 'Гнездо Ø',
+        vault: 'Гнездо Ø',
+      }[k.kind] || 'Ширина'
+    html +=
+      block(
+        k.name,
+        field(title, 'unit', p.unit, min, max) +
+          (k.kind === 'vault'
+            ? field('Глубина', 'depth', p.depth, 3, 50, 1) +
+              '<small>Рамок · ' +
+              Math.ceil(p.depth / p.t) +
+              '　Глубина · ' +
+              round(Math.ceil(p.depth / p.t) * p.t) +
+              ' мм</small>'
+            : '') +
+          (!['vault', 'socket'].includes(k.kind) || ['blade', 'pocket', 'wand'].includes(k.id)
+            ? field(k.kind === 'vault' ? 'Гнёзда' : 'Количество', 'count', p.count, 1, 16, 1, 'шт')
+            : '') +
+          (k.kind !== 'scenery'
+            ? `<label>Надпись<input data-key="caption" maxlength="100" value="${esc(p.caption)}"></label>`
+            : '') +
+          '<small>' +
+          k.tip +
+          '</small>',
+      ) +
+      globalFields() +
+      quality()
   } else if (!q) {
     const regular = !['blank', 'bend', 'hinge'].includes(p.type)
     if (regular)
@@ -459,9 +500,11 @@ function properties() {
           (interaction === 'path' ? btn('finish', Check, 'Замкнуть', 'bordered') : '') +
           (c
             ? c.auto
-              ? p.type === 'hinge'
-                ? field('Отверстие Ø', 'bore', p.bore, 1, 12)
-                : toggle('Ручки', 'handle', p.handle)
+              ? q.kitPart
+                ? btn('root', Settings2, 'Параметры шаблона', 'bordered')
+                : p.type === 'hinge'
+                  ? field('Отверстие Ø', 'bore', p.bore, 1, 12)
+                  : toggle('Ручки', 'handle', p.handle)
               : (c.kind === 'path'
                   ? '<small>Перетаскивайте многоугольник мышью.</small>'
                   : field('Центр X', 'c.x', c.x, -5000, 5000) +
@@ -809,6 +852,7 @@ function setCuts(cuts) {
 }
 function deleteCut() {
   if (!currentCut()) return
+  if (currentCut().auto && selected().kitPart) return notify('Вырез задан в параметрах сборки')
   if (currentCut().auto && p.type === 'hinge') return notify('Отверстие задаётся в параметрах петли')
   change(() => {
     if (currentCut().auto) p.handle = false
@@ -872,10 +916,14 @@ function action(code) {
           entry('help', CircleHelp, 'Справка'),
       )
       break
+    case 'library':
+      library(p.t, openProject, saveFile)
+      break
     case 'templates':
       modal(
         'Шаблоны',
         '<small>Шаблон заменит сборку. Вернуться можно через отмену.</small>' +
+          entry('library', LayoutGrid, 'Библиотека проектов', '3D-превью · фанера 3 и 4 мм') +
           entry('counters', Dices, 'Счётчик', 'От 1 до 7 дисков, гравировка и окошки') +
           entry('preset:tray', Grid2X2, 'Органайзер', 'Ручки и съёмные перегородки') +
           entry('preset:box', Box, 'Шкатулка', 'Шесть панелей с шипами') +
