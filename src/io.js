@@ -2,7 +2,7 @@ import {area,round,bounds,normalize,islands,panel} from './model.js'
 
 export const pathData=(paths,dx=0,dy=0)=>paths.map(g=>'M'+g.map(([x,y])=>round(x+dx)+' '+round(y+dy)).join('L')+'Z').join('')
 function trajectories(sheet){
-  return sheet.flatMap(({q,x,y})=>q.tool.map(g=>({inner:area(g)<0,pts:g.map(([a,b])=>[round(a+x),round(b+y)])})))
+  return sheet.flatMap(({q,x,y})=>q.flatTool.map(g=>({inner:area(g)<0,pts:g.map(([a,b])=>[round(a+x),round(b+y)])})))
     .sort((a,b)=>Number(b.inner)-Number(a.inner))
 }
 export function svg(sheet,w,h){

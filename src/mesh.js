@@ -12,7 +12,54 @@ export function world(q,point,t){
     x=start+Math.sin(a)*r+(x-s)*Math.cos(a)
   }
   out[u]+=x;out[v]+=y;out[n]+=z
+  if(q.pivot){
+    const a=q.pivot.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a)
+    const dy=out[1]-q.pivot.y,dz=out[2]-q.pivot.z
+    out[1]=q.pivot.y+dy*c+dz*s
+    out[2]=q.pivot.z+dz*c-dy*s
+  }
   return out
+}
+
+// Earcut can bridge several aligned holes with one long triangle edge.
+// Restore intermediate vertices so each edge in the STL has exactly two faces.
+function conform(faces,pts){
+  const index=new Map()
+  function key(a,b){return Math.min(a,b)*pts.length+Math.max(a,b)}
+  for(const f of faces)for(let i=0;i<3;i++){
+    const k=key(f[i],f[(i+1)%3])
+    if(index.has(k))index.delete(k)
+    else index.set(k,[f[i],f[(i+1)%3]])
+  }
+  const candidates=[...new Set([...index.values()].flat())]
+  const sorted=[0,1].map(k=>[...candidates].sort((a,b)=>pts[a][k]-pts[b][k]))
+  const output=[]
+  const queue=[...faces]
+  outer:while(queue.length){
+    const f=queue.pop()
+    for(let i=0;i<3;i++){
+      const a=f[i],b=f[(i+1)%3],c=f[(i+2)%3]
+      if(!index.has(key(a,b)))continue
+      const [x,y]=pts[a],dx=pts[b][0]-x,dy=pts[b][1]-y
+      const k=Math.abs(dx)>Math.abs(dy)?0:1
+      const list=sorted[k],lo=Math.min(pts[a][k],pts[b][k]),hi=Math.max(pts[a][k],pts[b][k])
+      let left=0,right=list.length
+      while(left<right){
+        const mid=(left+right)>>1
+        if(pts[list[mid]][k]<=lo)left=mid+1
+        else right=mid
+      }
+      for(let j=left;j<list.length&&pts[list[j]][k]<hi;j++){
+        const m=list[j],[u,v]=pts[m]
+        if(Math.abs((u-x)*dy-(v-y)*dx)>1e-8)continue
+        index.set(key(a,m),true);index.set(key(m,b),true)
+        queue.push([a,m,c],[m,b,c])
+        continue outer
+      }
+    }
+    output.push(f)
+  }
+  return output
 }
 
 // Split both skins and all cut walls at identical stations along the bend.
@@ -59,7 +106,7 @@ export function mesh(q,t){
   for(const [outer,...holes] of islands(q.paths)){
     const v=g=>g.map(p=>new Vector2(...p))
     const pts=[outer,...holes].flat()
-    for(const f of ShapeUtils.triangulateShape(v(outer),holes.map(v))){
+    for(const f of conform(ShapeUtils.triangulateShape(v(outer),holes.map(v)),pts)){
       emit(f.map(i=>[...pts[i],t]))
       emit(f.map(i=>[...pts[i],0]).reverse())
     }

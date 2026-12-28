@@ -10,7 +10,9 @@ export function parseProject(text){
     for(const pt of g){check(Array.isArray(pt)&&pt.length===2);n(pt[0]);n(pt[1])}
   }
   function inspect(q,extra){
-    for(const k of Object.keys(q))check(['id','name','axis','pos','w','h','r','cuts','outline','bend','deleted','hidden'].includes(k))
+    for(const k of Object.keys(q))check(['id','name','axis','pos','w','h','r','cuts','outline','bend','deleted','hidden','anchor'].includes(k))
+    if(q.anchor){id(q.anchor.parent);check([0,1,2,3].includes(q.anchor.edge))}
+    if(!extra)check(!('id' in q))
     if(extra||'name'in q)label(q.name)
     if(extra||'axis'in q)check([0,1,2].includes(q.axis))
     if(extra||'pos'in q){check(Array.isArray(q.pos)&&q.pos.length===3);q.pos.forEach(x=>n(x))}
@@ -30,7 +32,8 @@ export function parseProject(text){
       }
     }
   }
-  check(p.version===1&&['tray','box','shelf','blank','bend'].includes(p.type))
+  check(p.version===1&&['tray','box','shelf','blank','bend','hinge'].includes(p.type))
+  if(p.type==='hinge'){n(p.angle,0,180);n(p.bore,1,12)}
   for(const k of Object.keys(preset()))check(typeof p[k]===typeof preset()[k])
   label(p.name)
   for(const k of ['w','d','h'])n(p[k],40,2000)

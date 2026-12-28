@@ -62,6 +62,7 @@ export function preset(type='tray'){
     weak:2,cols:2,rows:1,lid:false,joints:true,handle:true,extra:[],changes:{},sheetW:600,sheetH:400}
   if(type==='box') Object.assign(p,{name:'Шкатулка',cols:0,rows:0,lid:true,handle:false})
   if(type==='shelf') Object.assign(p,{name:'Стеллаж',w:270,h:210,d:100,cols:1,rows:2,handle:false})
+  if(type==='hinge') Object.assign(p,{name:'Осевая петля',w:150,d:90,h:36,cols:0,rows:0,handle:false,angle:45,bore:4.2})
   if(type==='blank'||type==='bend'){
     Object.assign(p,{name:type==='bend'?'Гибкая петля':'Новый проект',cols:0,rows:0,handle:false})
     p.extra.push(panel('start',type==='bend'?'Гибкая панель':'Основание',type==='bend'?2:1,[0,0,0],200,120,
@@ -72,7 +73,17 @@ export function preset(type='tray'){
 export function partsOf(p){
   const {w,h,d,t}=p, list=[]
   const add=(...args)=>list.push(panel(...args))
-  if(!['blank','bend'].includes(p.type)){
+  if(p.type==='hinge'){
+    // The pivot sits in the 26 mm gap between leaves. The pin is purchased stock.
+    add('fixed','Нижняя створка',1,[0,0,0],w,d)
+    add('leaf','Подвижная створка',1,[0,0,d+26],w,d,{moving:true})
+    for(let i=0;i<4;i++){
+      const moving=Boolean(i%2),z=moving?d+2:d-48
+      const x=i<2?w*.22:w*.78
+      add('lug'+i,'Проушина '+(i+1),0,[round(x+(moving?.6:-.6)*t-t/2),0,z],72,36,
+        {moving,cuts:[{kind:'circle',x:d+13-z,y:24,w:p.bore,h:p.bore,auto:true}]})
+    }
+  }else if(!['blank','bend'].includes(p.type)){
     add('base','Дно',1,[0,0,0],w,d)
     if(p.lid||p.type==='shelf')add('top','Крышка',1,[0,h-t,0],w,d)
     if(p.type!=='shelf')add('front','Передняя стенка',2,[0,0,d-t],w,h)
@@ -87,16 +98,24 @@ export function partsOf(p){
   }
   return [...list,...p.extra].map(a=>{
     const item={...a,...p.changes[a.id]}
+    if(p.type==='hinge'&&a.moving)item.pivot={y:24,z:d+13,angle:p.angle}
+    if(p.type==='hinge'&&a.id.startsWith('lug')&&item.cuts!==a.cuts)item.cuts=[a.cuts[0],...item.cuts]
     if(p.handle&&['front','back'].includes(item.id)){
       const width=Math.min(56,item.w*0.26), height=Math.min(16,item.h*0.19)
       item.cuts=[{kind:'slot',x:item.w/2,y:item.h*0.71,w:width,h:height,auto:true},...item.cuts]
     }
     return item
-  }).filter(a=>!a.deleted).map(a=>{
+  }).filter(a=>!a.deleted).reduce((parts,a)=>{
+    const parent=parts.find(q=>q.id===a.anchor?.parent)
+    if(parent){
+      const link=snap(parent,a.anchor.edge,p.t,a.id)
+      Object.assign(a,{pos:link.pos,w:link.w,h:link.h,axis:link.axis,pivot:parent.pivot},p.changes[a.id])
+    }
     const [u,v,n]=basis[a.axis],size=[]
     size[u]=a.w;size[v]=a.h;size[n]=p.t
-    return {...a,size,end:a.pos.map((x,i)=>round(x+size[i])),notches:[],warnings:[],links:[]}
-  })
+    parts.push({...a,size,end:a.pos.map((x,i)=>round(x+size[i])),notches:[],warnings:[],links:[]})
+    return parts
+  },[])
 }
 export function snap(part,edge,t,id){
   const [u,v]=basis[part.axis], axis=edge%2===0?u:v
@@ -105,9 +124,10 @@ export function snap(part,edge,t,id){
   const dims=[...part.size]
   dims[part.axis]=Math.max(50,round(Math.min(part.w,part.h)*0.7))
   const [a,b]=basis[axis]
-  return panel(id,names[axis],axis,pos,dims[a],dims[b])
+  return panel(id,names[axis],axis,pos,dims[a],dims[b],{anchor:{parent:part.id,edge}})
 }
 function joint(a,b,p){
+  if(!!a.pivot!==!!b.pivot)return
   const lo=a.pos.map((x,i)=>Math.max(x,b.pos[i]))
   const hi=a.end.map((x,i)=>Math.min(x,b.end[i]))
   if(hi.some((x,i)=>x-lo[i]<0.001))return
@@ -159,6 +179,7 @@ function slots(q,p){
   if(radius<q.bend.radius-0.01)q.warnings.push('Радиус уменьшен до '+round(radius)+' мм')
   if(radius<4*p.t||step-p.kerf<p.weak||bridge<p.weak)q.warnings.push('Проверьте радиус и перемычки петли')
   const n=Math.floor(length/step), span=Math.max(14,bridge*3)
+  if(q.w<10||q.h<10||n*Math.ceil(q.h/span)>3000)throw Error('Измените габариты или увеличьте шаг гиба. Лимит 3000 прорезей.')
   const width=Math.max(.45,p.kerf+0.25),paths=[]
   for(let i=0;i<n;i++){
     const x=start+(i+0.5)*length/n
@@ -174,6 +195,9 @@ function finish(q,p){
   const base=q.outline||[rounded(0,0,q.w,q.h,q.r)]
   const body=boolean(base,q.notches)
   const holes=q.cuts.map(cutPath)
+  if(holes.some(hole=>q.notches.length&&boolean([hole],q.notches,C.ClipType.ctIntersection).length)){
+    q.warnings.push('Вырез пересекает стык')
+  }
   q.slits=q.bend?slots(q,p):[]
   q.paths=boolean(body,[...holes,...q.slits])
   // Morphological opening removes narrow necks, webs and isolated thin strips.
@@ -189,6 +213,9 @@ function finish(q,p){
   if(holes.some(g=>!boolean([g],body,C.ClipType.ctIntersection).length))q.warnings.push('Вырез вне детали')
   if(q.paths.filter(g=>area(g)>0).length>1)q.warnings.push('Деталь распалась на части')
   q.tool=offset(q.paths,p.kerf/2)
+  const orient=paths=>q.axis===1?paths:paths.map(g=>g.map(([x,y])=>[x,round(q.h-y)]).reverse())
+  q.flatTool=orient(q.tool)
+  q.flatRisks=orient(q.risks)
   if(!q.tool.length||q.tool.length!==q.paths.length)q.warnings.push('Контур исчез при компенсации реза')
   q.warnings=[...new Set(q.warnings)]
   q.cnt=q.paths.filter(g=>area(g)<0).length
@@ -206,7 +233,7 @@ export function layout(parts,width,height){
   let x=gap,y=gap,row=0
   for(const q of [...parts].sort((a,b)=>b.h-a.h)){
     if(!q.tool.length)throw Error('Пустая деталь «'+q.name+'»')
-    const box=bounds(q.tool)
+    const box=bounds(q.flatTool)
     if(box.w+2*gap>width||box.h+2*gap>height)throw Error('Увеличьте лист для детали «'+q.name+'»')
     if(x+box.w+gap>width){x=gap;y+=row+gap;row=0}
     if(y+box.h+gap>height){sheets.push([]);x=y=gap;row=0}

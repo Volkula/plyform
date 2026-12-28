@@ -113,8 +113,9 @@ function properties(){
     if(q)html+=block('Выбрано',head(esc(q.name))+btn('edit',Pencil,'К контуру','bordered'))
     html+=globalFields()
   }else if(!q){
-    const regular=!['blank','bend'].includes(p.type)
+    const regular=!['blank','bend','hinge'].includes(p.type)
     if(regular)html+=block('Габариты сборки',field('Ширина','w',p.w,60,2000,1)+field('Глубина','d',p.d,50,2000,1)+field('Высота','h',p.h,40,2000,1))
+    else if(p.type==='hinge')html+=block('Осевая петля',field('Ширина','w',p.w,70,1000,1)+field('Длина створки','d',p.d,55,1000,1)+field('Отверстие Ø','bore',p.bore,1,12,.1)+field('Угол','angle',p.angle,0,180,1,'°')+'<small>Вставьте сквозную ось через четыре проушины. Ось приобретается отдельно. Угол влияет только на 3D и STL.</small>')
     else html+=block('',btn('add',Plus,'Новая панель','bordered full')+btn('edit',Pencil,'Редактировать контур','bordered full'))
     html+=globalFields()
     if(regular)html+=block('Конструкция',field('Перегородки','cols',p.cols,0,10,1,'шт')+field(p.type==='shelf'?'Полки':'Разделители','rows',p.rows,0,10,1,'шт')+(p.type==='shelf'?'':toggle('Ручки','handle',p.handle)+toggle('Крышка','lid',p.lid)))
@@ -126,7 +127,7 @@ function properties(){
       html+=block('Вырезы · '+q.cuts.length,`<div class="row">${tool('hole:circle',Circle,'Круг',interaction==='circle')+tool('hole:rect',Square,'Прямоугольник',interaction==='rect')+tool('hole:slot',RectangleHorizontal,'Скруглённый паз',interaction==='slot')+tool('hole:path',Pentagon,'Многоугольник',interaction==='path')}</div>`+
       (interaction!=='select'&&interaction!=='pan'?`<small>${interaction==='path'?'Щёлкайте по вершинам. Enter замкнёт контур.':'Щёлкните в центре выреза. Затем задайте точный размер.'}</small>`:'')+
       (interaction==='path'?btn('finish',Check,'Замкнуть','bordered'):'')+
-      (c?c.auto?toggle('Ручки','handle',p.handle):(c.kind==='path'?'<small>Перетаскивайте многоугольник мышью.</small>':
+      (c?c.auto?(p.type==='hinge'?field('Отверстие Ø','bore',p.bore,1,12):toggle('Ручки','handle',p.handle)):(c.kind==='path'?'<small>Перетаскивайте многоугольник мышью.</small>':
        field('Центр X','c.x',c.x,-5000,5000)+field('Центр Y','c.y',c.y,-5000,5000)+field(c.kind==='circle'?'Диаметр':'Ширина','c.w',c.w,.5,5000)+(c.kind==='circle'?'':field('Высота','c.h',c.h,.5,5000)))+btn('deleteCut',Trash2,'Удалить вырез','bordered warn'):'')+
        q.cuts.map((v,i)=>btn('cut:'+i,null,({circle:'Круг',slot:'Паз',rect:'Прямоугольник',path:'Многоугольник'})[v.kind]+' '+(i+1),cut===i?'active':'bordered')).join(''))
     }
@@ -186,7 +187,7 @@ function drawFlat(){
   coord={x,y,scale}
   const flip=q?.axis!==1
   const path=(g,cls,extra='')=>`<path d="${pathData(g)}" class="${cls}" ${extra}/>`
-  const risk=q=>q.risks.map(g=>path([g],'','fill="#f33" stroke="#e22" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"')).join('')
+  const risk=q=>(shape?q.risks:q.flatRisks).map(g=>path([g],'','fill="#f33" stroke="#e22" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"')).join('')
   let html=''
   if(shape){
     html=`<g transform="${flip?'translate(0 '+h+') scale(1 -1)':''}"><rect width="${w}" height="${h}" fill="none" stroke="#9ba4ae" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>
@@ -195,7 +196,7 @@ function drawFlat(){
     ${draft.length?`<polyline points="${draft.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#eb551c" stroke-width="2" vector-effect="non-scaling-stroke"/>${draft.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${4/scale}" fill="#e85217"/>`).join('')}`:''}</g>`
   }else{
     html=`<rect width="${w}" height="${h}" fill="white" stroke="#aab3bc" vector-effect="non-scaling-stroke"/>`+
-    (sheets[sheet]||[]).map(({q,x,y})=>`<g transform="translate(${x} ${y})">${path(q.tool,'shape '+(active===q.id?'selected':''),'data-select="'+q.id+'"')+risk(q)}</g>`).join('')
+    (sheets[sheet]||[]).map(({q,x,y})=>`<g transform="translate(${x} ${y})">${path(q.flatTool,'shape '+(active===q.id?'selected':''),'data-select="'+q.id+'"')+risk(q)}</g>`).join('')
   }
   flat.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(${x} ${y}) scale(${scale})">${html}</g>
   <text x="${W/2}" y="${y-10}" text-anchor="middle" font-family="Plex" font-size="12" fill="#465465">${w} × ${h} мм</text></svg>`+
@@ -236,6 +237,7 @@ function freePosition(){return [Math.max(-12,...parts.map(a=>a.end[0]))+12,0,0]}
 function setCuts(cuts){override(active).cuts=cuts.filter(c=>!c.auto)}
 function deleteCut(){
   if(!currentCut())return
+  if(currentCut().auto&&p.type==='hinge')return notify('Отверстие задаётся в параметрах петли')
   change(()=>{
     if(currentCut().auto)p.handle=false
     else setCuts(selected().cuts.filter((_,i)=>i!==cut))
@@ -274,6 +276,7 @@ function action(code){
       entry('preset:box',Box,'Шкатулка','Шесть панелей с шипами')+
       entry('preset:shelf',LayoutGrid,'Стеллаж','Полки и вертикальные секции')+
       entry('preset:bend',UnfoldHorizontal,'Гибкая петля','Гнутая заготовка с прорезями')+
+      entry('preset:hinge',Axis3d,'Осевая петля','Две створки и четыре проушины под стержень')+
       entry('preset:blank',Layers,'Своя конструкция','Начать с одной панели'));break
     case 'help':modal('Как работать',`<p><b>1. Соберите основу.</b> Выберите шаблон, толщину фанеры и габариты. Для своей сборки нажмите на панель и выберите «Пристыковать панель». Пересечения прямоугольных панелей образуют стыки автоматически.</p>
     <p><b>2. Измените контур.</b> Добавьте вырез щелчком, перетащите или задайте размеры. Для многоугольника поставьте вершины и нажмите Enter. Esc отменяет рисование. Внешний контур произвольной формы отключает автосоединения этой детали.</p>
