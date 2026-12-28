@@ -1,6 +1,7 @@
 import './studio.css'
 import { bounds, round, artLines, clipArt, flatten } from './model.js'
-import { pathData, strokeData, readVector } from './io.js'
+import { pathData, strokeData } from './io.js'
+import { picture, pictureInput } from './pictures.js'
 
 export const studio = document.querySelector('#studio')
 export const find = (s) => studio.querySelector(s)
@@ -31,8 +32,8 @@ export function engraving(q, accept) {
     'Гравировка · ' + q.name,
     split(
       svg,
-      `<b>Добавить на деталь</b><div class="row">${button('text', '+ Текст')}${button('line', '+ SVG / DXF')}</div>
- <input type="file" accept=".svg,.dxf" hidden>
+      `<b>Добавить на деталь</b><div class="row">${button('text', '+ Текст')}${button('line', '+ Рисунок')}</div>
+ ${pictureInput}<small>SVG, DXF или обводка тёмного силуэта PNG / JPEG / WebP</small>
  <label ${q.originalMarks.length ? '' : 'hidden'}><input type="checkbox" id="native" ${q.hideMarks ? '' : 'checked'}> Рисунок шаблона</label>
  <div class="layers"></div><div class="editLayer"></div><small>Тяните надпись или рисунок по детали. Размер задаёт длинную сторону. Ось Y направлена вниз. Линии за краями и в отверстиях обрезаются.</small><small class="warn"></small>`,
       button('close', 'Отмена') + button('keep', 'Применить', 'primary'),
@@ -152,7 +153,7 @@ export function engraving(q, accept) {
     if (!f) return
     try {
       if (f.size > 4e6) throw Error('Файл больше 4 МБ')
-      const lines = await readVector(await f.text(), f.name.toLowerCase().split('.').pop(), true)
+      const lines = await picture(f)
       add({ lines })
     } catch (err) {
       warn.textContent = err.message

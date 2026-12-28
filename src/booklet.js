@@ -1,3 +1,4 @@
+import { scaleName } from './glyphs.js'
 import { zlibSync, strToU8 } from 'three/addons/libs/fflate.module.js'
 import { round, flatten } from './model.js'
 import { counterSize, scales } from './counter.js'
@@ -217,7 +218,7 @@ export function guidePage(p, parts, page, create = makeCanvas) {
     text('Шкалы по номерам дисков', 78, 924, 18, muted)
     text(
       scales(p)
-        .map((n, i) => i + 1 + ' • 0–' + (n - 1))
+        .map((n, i) => i + 1 + ' • ' + scaleName(p, i))
         .join('    '),
       925,
       924,
@@ -351,7 +352,7 @@ export function guidePage(p, parts, page, create = makeCanvas) {
       step(
         1,
         'Оси и диски',
-        `Оси Ø ${p.axle} мм, ${p.digits} шт. Отверстия в крышках Ø ${round(p.axle + 0.15)} мм, в дисках Ø ${round(p.axle + 0.45)} мм. Уложите диски цифрами вверх и совместите нули с окнами.`,
+        `Оси Ø ${p.axle} мм, ${p.digits} шт. Отверстия в крышках Ø ${round(p.axle + 0.15)} мм, в дисках Ø ${round(p.axle + 0.45)} мм. Уложите диски метками вверх и совместите первые знаки с окнами.`,
       )
       step(
         2,
@@ -425,8 +426,7 @@ export function guidePage(p, parts, page, create = makeCanvas) {
       tag(i + 1 + (page - 1) * 12, x + 25, y + 24, teal, 15)
       const s = Math.min(237 / q.w, 150 / q.h)
       flat(q, x + (288 - q.w * s) / 2, y + 109 - (q.h * s) / 2, s)
-      const title =
-        q.wheel === undefined ? q.name : `Диск ${q.wheel + 1}  /  0–${scales(p)[q.wheel] - 1}`
+      const title = q.wheel === undefined ? q.name : `Диск ${q.wheel + 1}  /  ${scaleName(p, q.wheel)}`
       text(title, x + 15, y + 215, 20, ink, true, 258)
       text(`${round(q.w)} × ${round(q.h)} мм`, x + 15, y + 244, 18, muted)
     })

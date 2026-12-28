@@ -1,3 +1,4 @@
+import { counts, validLabel } from './glyphs.js'
 import { recipe, kitRange, crests } from './kits.js'
 import { arrangements, shells, collision } from './sculpt.js'
 import { weight } from './counter.js'
@@ -9,6 +10,17 @@ export function parseProject(text) {
   }
   function n(value, min = -500000, max = 500000) {
     check(Number.isFinite(value) && value >= min && value <= max)
+  }
+  function image(lines) {
+    check(Array.isArray(lines) && lines.length > 0 && lines.flat().length <= 18000)
+    for (const line of lines) {
+      check(Array.isArray(line) && line.length >= 2)
+      for (const pt of line) {
+        check(Array.isArray(pt) && pt.length === 2)
+        n(pt[0])
+        n(pt[1])
+      }
+    }
   }
   function id(value) {
     check(
@@ -125,6 +137,7 @@ export function parseProject(text) {
             new Set(p.team.map((a) => a.id)).size === p.count,
         )
         for (const member of p.team) {
+          if (member.lines !== undefined) image(member.lines)
           check(Number.isInteger(member.id) && member.id >= 0 && member.id < 16)
           check(
             typeof member.name === 'string' &&
@@ -143,6 +156,16 @@ export function parseProject(text) {
           p.scales.length === p.digits &&
           p.scales.every((n) => Number.isInteger(n) && n >= 2 && n <= 10),
       )
+    if (p.glyphs !== undefined) {
+      check(Array.isArray(p.glyphs) && p.glyphs.length === p.digits)
+      p.glyphs.forEach((row, i) => {
+        check(Array.isArray(row?.labels) && row.labels.length === counts(p)[i])
+        for (const item of row.labels)
+          if (typeof item === 'string') check(validLabel(item))
+          else image(item?.lines)
+        if (row.badge !== undefined) image(row.badge)
+      })
+    }
     check(Number.isInteger(p.value))
     n(p.value, 0, weight(p) - 1)
     n(p.diameter, 44, 76)

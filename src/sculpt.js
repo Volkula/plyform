@@ -1,3 +1,4 @@
+import { aperture } from './glyphs.js'
 import C from 'clipper-lib'
 
 // Normalised dial workspace. 50 units are one diameter, regardless of plywood thickness.
@@ -26,7 +27,10 @@ export const arrangements = {
   custom: 'Вручную',
 }
 export const classic = (p) =>
-  (p.arrangement ?? 'line') === 'line' && ['round', 'facet', 'scroll'].includes(p.shell)
+  !p.glyphs &&
+  !p.autoSize &&
+  (p.arrangement ?? 'line') === 'line' &&
+  ['round', 'facet', 'scroll'].includes(p.shell)
 export function placements(p) {
   const n = p.digits,
     style = p.arrangement || 'line'
@@ -243,7 +247,10 @@ export function shapedSize(p) {
   const [x0, y0, x1, y1] = box(shape)
   const map = ([x, y]) => [(x - x0) * k, (y - y0) * k]
   const centers = slots.map(map)
-  const windows = slots.map(([x, y, a, d]) => [...map(around(x, y, d, a)), 7.5 * k, 8 * k])
+  const windows = slots.map(([x, y, a, d], i) => [
+    ...map(around(x, y, d, a)),
+    ...(p.glyphs || p.autoSize ? aperture(p, i, d) : [7.5, 8]).map((v) => v * k),
+  ])
   const low = centers.reduce((a, b) => (a[1] > b[1] ? a : b))
   const title =
     p.shell === 'paw'

@@ -1,3 +1,5 @@
+import { symbolEditor } from './symbol-editor.js'
+import { adaptLabels, token, tokenName, fitLines } from './glyphs.js'
 import './style.css'
 import { guide } from './guide.js'
 import { dialEditor, shellOptions } from './dial-editor.js'
@@ -333,6 +335,11 @@ function themeCard([design, title]) {
     <path d="${strokeData(q.engrave)}" stroke="#62350e" stroke-width=".43" fill="none" stroke-linejoin="round"/></svg>`
   return btn('counter:' + design, null, thumb + title, 'themeCard', title)
 }
+function dialMark(t) {
+  return typeof t === 'string'
+    ? esc(t)
+    : `<svg width="20" height="20"><path fill="none" stroke="white" d="${strokeData(fitLines(t.lines, 10, 10, 18, 18))}"/></svg>`
+}
 function counterSettings() {
   const { w, h } = counterSize(p)
   const stack = round(3 * p.t + p.gap)
@@ -340,6 +347,7 @@ function counterSettings() {
     block(
       'Счётчик',
       btn('dialEditor', Grid2X2, 'Диски и окошки', 'full primary') +
+        btn('symbols', Pencil, 'Шкалы и значки', 'full bordered') +
         `<label>Раскладка<select data-key="arrangement" aria-label="Раскладка">${Object.entries(
           arrangements,
         )
@@ -354,7 +362,7 @@ function counterSettings() {
         seg(
           Array.from({ length: 7 }, (_, i) => ['digits:' + (i + 1), String(i + 1), p.digits === i + 1]),
         ) +
-        '<small>Цифр на каждом диске · от 2 до 10</small><div class="radices">' +
+        '<small>Позиций на каждом диске · от 2 до 10</small><div class="radices">' +
         scales(p)
           .map(
             (n, i) =>
@@ -363,7 +371,7 @@ function counterSettings() {
           .join('') +
         '</div>' +
         field(
-          scales(p).every((n) => n === 10) ? 'Показание' : 'Шаг от нуля',
+          !p.glyphs && scales(p).every((n) => n === 10) ? 'Показание' : 'Шаг от нуля',
           'value',
           p.value,
           0,
@@ -372,7 +380,11 @@ function counterSettings() {
           '',
         ) +
         '<small>На дисках · ' +
-        readings(p).join('  ') +
+        esc(
+          readings(p)
+            .map((n, i) => tokenName(token(p, i, n)))
+            .join('  '),
+        ) +
         '　/　комбинаций · ' +
         weight(p) +
         '</small>' +
@@ -631,7 +643,9 @@ function controls() {
    ${
      model && !exploding && p.type === 'counter'
        ? `<div class="float dialpad">${tool('step:-1', Minus, 'Уменьшить показание')}${readings(p)
-           .map((d, i) => btn('wheel:' + i, null, d, 'numeral', 'Повернуть диск ' + (i + 1)))
+           .map((d, i) =>
+             btn('wheel:' + i, null, dialMark(token(p, i, d)), 'numeral', 'Повернуть диск ' + (i + 1)),
+           )
            .join('')}${tool('step:1', Plus, 'Увеличить показание')}</div>`
        : ''
    }
@@ -644,7 +658,7 @@ function status() {
     len = parts.reduce((s, q) => s + q.len, 0)
   $('footer').innerHTML =
     `<span class="row">${icon(Layers)} Деталей · ${parts.length}</span>${sep}<span>Вырезов · ${cnt}</span><span class="optional">Рез · ${(len / 1000).toFixed(2)} м</span>
-   ${space}<span class="desktop mute">${mode === 'model' ? (p.type === 'counter' ? 'Нажмите на обод или цифру, чтобы повернуть диск' : 'Тяните деталь · Фон — вращение · Alt — без привязки') : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
+   ${space}<span class="desktop mute">${mode === 'model' ? (p.type === 'counter' ? 'Нажмите на обод или знак, чтобы повернуть диск' : 'Тяните деталь · Фон — вращение · Alt — без привязки') : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
    ${btn('check', warnings.length || layoutError ? TriangleAlert : ShieldCheck, warnings.length || layoutError ? 'Проверить · ' + (warnings.length + Number(!!layoutError)) : 'Проверка пройдена', warnings.length || layoutError ? 'warn' : 'good')}`
 }
 function ui() {
@@ -987,6 +1001,13 @@ function action(code) {
           '</div><small>От 1 до 7 разрядов, своя надпись и размер дисков. Сменить оформление можно и позже.</small>',
       )
       break
+    case 'symbols':
+      symbolEditor(p, (glyphs) =>
+        change(() => {
+          p.glyphs = glyphs
+        }),
+      )
+      break
     case 'dialEditor':
       dialEditor(p, (settings) =>
         change(() => {
@@ -1025,8 +1046,11 @@ function action(code) {
               )
             }
         }
-        p.scales = [...Array(7).fill(10), ...scales(p)].slice(-Number(arg))
+        p.scales = p.glyphs
+          ? Array.from({ length: Number(arg) }, (_, i) => scales(p)[i] ?? 10)
+          : [...Array(7).fill(10), ...scales(p)].slice(-Number(arg))
         p.digits = Number(arg)
+        adaptLabels(p)
         if (active?.startsWith('wheel') && Number(active.slice(5)) >= p.digits) active = 'face'
         p.value %= weight(p)
       })
@@ -1267,6 +1291,7 @@ document.addEventListener('change', (e) => {
     } else if (scope === 'scale') {
       p.scales = [...scales(p)]
       p.scales[Number(k)] = value
+      adaptLabels(p)
       p.value %= weight(p)
     } else if (scope === 'q') {
       if (q.outline && ['w', 'h'].includes(k)) {

@@ -326,3 +326,20 @@
     padding: 8px 12px;
   }
 }
+.labels > div {
+  display: grid;
+  grid-template-columns: 32px 1fr auto 32px;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+}
+.labels .chosen {
+  background: #ceeae7;
+}
+.labels input {
+  text-transform: uppercase;
+  text-align: center;
+}
+.labels button {
+  padding: 3px 6px;
+}

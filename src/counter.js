@@ -1,3 +1,4 @@
+import { fitLines, token, glyphLines, customScale } from './glyphs.js'
 import { classic, shapedSize } from './sculpt.js'
 import { lettering } from './lettering.js'
 
@@ -197,6 +198,19 @@ function heraldry(p, g, rounded) {
   for (const [i, [x, y]] of centers.entries()) {
     const [u, v, w, h] = windows[i]
     lines.push(closed(rounded(u - w / 2 - k, v - h / 2 - k, w + 2 * k, h + 2 * k, 2 * k)))
+    if (p.glyphs?.[i]?.badge) {
+      const a = g.slots[i][2]
+      lines.push(
+        ...fitLines(
+          p.glyphs[i].badge,
+          x - 10 * k * Math.cos(a),
+          y - 10 * k * Math.sin(a),
+          11 * k,
+          11 * k,
+        ),
+      )
+      continue
+    }
     if (p.design === 'plain') continue
     for (const line of motif(p.design))
       lines.push(line.map(([a, b]) => [x + a * k * 0.69, y + b * k * 0.69]))
@@ -313,7 +327,13 @@ export function counterParts(p, panel, rounded) {
   const apertures = windows.map(([x, y, a, b]) => ({
     kind: 'path',
     auto: true,
-    points: rounded(x - a / 2, y - b / 2, a, b, 2.5 * k),
+    points: rounded(
+      x - a / 2,
+      y - b / 2,
+      a,
+      b,
+      p.glyphs || p.autoSize ? Math.min(a, b) * 0.14 : 2.5 * k,
+    ),
   }))
   const face = panel('face', 'Лицевая панель', 1, [0, 2 * p.t + p.gap, 0], w, h, {
     counter: true,
@@ -352,7 +372,10 @@ export function counterParts(p, panel, rounded) {
     if (geo.slots) paths.push(...lettering(String(i + 1), r, r + 8 * k, 3.8 * k))
     for (let num = 0; num < base; num++) {
       const a = (tau * num) / base
-      const lines = lettering(String(num), ...origin, (geo.slots ? 5.1 : 5.9) * k)
+      const lines =
+        p.glyphs || p.autoSize
+          ? glyphLines(token(p, i, num), ...origin, ...windows[i].slice(2))
+          : lettering(String(num), ...origin, (geo.slots ? 5.1 : 5.9) * k)
       const direction = geo.slots ? geo.slots[i][2] : pair ? (i ? Math.PI : 0) : -Math.PI / 2
       lines.push([
         polar(r, r, 12.8 * k, direction + tau / (2 * base)),
@@ -363,9 +386,11 @@ export function counterParts(p, panel, rounded) {
     const rim = seq(160, (j) => polar(r, r, r - (p.grip && j % 4 === 2 ? 0.95 * k : 0), (tau * j) / 160))
     return panel(
       'wheel' + i,
-      scales(p).every((n) => n === 10) && index < 3
-        ? ['Единицы', 'Десятки', 'Сотни'][index]
-        : 'Диск ' + (i + 1) + ' · 0–' + (base - 1),
+      customScale(p, i)
+        ? 'Диск ' + (i + 1) + ' · ' + base + ' поз.'
+        : scales(p).every((n) => n === 10) && index < 3
+          ? ['Единицы', 'Десятки', 'Сотни'][index]
+          : 'Диск ' + (i + 1) + ' · 0–' + (base - 1),
       1,
       [x - r, p.t + p.gap / 2, y - r],
       2 * r,

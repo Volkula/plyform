@@ -1,3 +1,4 @@
+import { fitLines } from './glyphs.js'
 import { talisman, medallionRim, skyline, figures, etchFigure } from './fantasy.js'
 import { lettering } from './lettering.js'
 import { motif } from './counter.js'
@@ -494,7 +495,9 @@ export function kitParts(p, panel, rounded) {
         if (pawn) marks.push(...lettering(label(i), u / 2, h * 0.79, u * 0.13, u * 0.48))
       } else if (rack || pawn) {
         marks.push(
-          ...emblem(rack ? member.icon : id, u / 2, h * (id === 'mage' ? 0.57 : 0.46), u * 0.21),
+          ...(rack && member.lines
+            ? fitLines(member.lines, u / 2, h * 0.46, u * 0.42, u * 0.42)
+            : emblem(rack ? member.icon : id, u / 2, h * (id === 'mage' ? 0.57 : 0.46), u * 0.21)),
         )
         marks.push(...lettering(rack ? member.name : label(i), u / 2, h * 0.78, u * 0.14, u * 0.63))
       } else if (['tower', 'gate', 'ruin', 'chapel'].includes(id)) {

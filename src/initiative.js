@@ -1,3 +1,4 @@
+import { picture, pictureInput } from './pictures.js'
 import { button, find, show, split, studio } from './studio.js'
 import { example } from './examples.js'
 import { team, crests, isRack, kits } from './kits.js'
@@ -29,7 +30,7 @@ export function initiative(current, open) {
         .filter((k) => k.kind === 'rack')
         .map((k) => `<option value="${k.id}">${k.name}</option>`)
         .join('')}</select>
- <small>Перетаскивайте строки за номер или меняйте порядок стрелками. Имена попадут на гравировку. Смена набора загрузит его исходные настройки.</small><div class="roster"></div>
+ <small>Перетаскивайте строки за номер или меняйте порядок стрелками. Имена попадут на гравировку. Смена набора загрузит его исходные настройки.</small>${pictureInput}<small class="warn"></small><div class="roster"></div>
  <div class="row">${button('add', '+ Герой')}${button('enemy', '+ Враг')}</div>
  <b class="sizes"></b>
  <small>После открытия используйте стрелки под моделью, чтобы отмечать текущий ход. Сборку можно вернуть через Ctrl+Z.</small>`,
@@ -50,13 +51,13 @@ export function initiative(current, open) {
     draft.count = draft.team.length
     list.innerHTML = draft.team
       .map(
-        ({ name, icon }, i) =>
-          `<div class="runner" data-index="${i}"><b draggable="true" title="Перетащите">${i + 1}</b><input maxlength="22" aria-label="Участник ${i + 1}"><select aria-label="Герб ${i + 1}">${Object.entries(
+        ({ name, icon, lines }, i) =>
+          `<div class="runner" data-index="${i}"><b draggable="true" title="Перетащите">${i + 1}</b><input maxlength="22" aria-label="Участник ${i + 1}"><select aria-label="Герб ${i + 1}">${lines ? '<option value="own" selected>Свой</option>' : ''}<option value="load">+ Файл…</option>${Object.entries(
             crests,
           )
             .map(
               ([id, title]) =>
-                `<option value="${id}" ${icon === id ? 'selected' : ''}>${title}</option>`,
+                `<option value="${id}" ${!lines && icon === id ? 'selected' : ''}>${title}</option>`,
             )
             .join(
               '',
@@ -71,8 +72,36 @@ export function initiative(current, open) {
       `${draft.count} мест · паз ${round(draft.unit * 0.46 + draft.fit)} × ${round(draft.t + draft.fit)} мм`
     paint()
   }
+  let target
+  const file = find('.pictureInput')
+  file.onchange = async () => {
+    const f = file.files[0],
+      row = target
+    if (!f) return
+    file.value = ''
+    try {
+      row.lines = await picture(f)
+      find('.warn').textContent = ''
+      draw()
+    } catch (e) {
+      find('.warn').textContent = e.message
+    }
+  }
   list.oninput = (e) => {
     const row = draft.team[+e.target.closest('.runner').dataset.index]
+    if (e.target.matches('select')) {
+      if (e.target.value === 'load') {
+        target = row
+        e.target.value = row.lines ? 'own' : row.icon
+        file.click()
+        return
+      }
+      if (e.target.value === 'own') return
+      delete row.lines
+      row.icon = e.target.value
+      draw()
+      return
+    }
     row[e.target.matches('input') ? 'name' : 'icon'] = e.target.value
     paint()
   }
