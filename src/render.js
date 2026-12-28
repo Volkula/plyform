@@ -1,3 +1,5 @@
+import { rods } from './axles.js'
+import { basis } from './model.js'
 import { mesh, world } from './mesh.js'
 import { round } from './model.js'
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -14,7 +16,8 @@ export const viewDefault = () => ({
   dimensions: true,
 })
 export function prepare(parts, p) {
-  return parts.filter((q) => !q.hidden).map((q) => ({ q, tris: mesh(q, p.t) }))
+  const wood = parts.filter((q) => !q.hidden).map((q) => ({ q, tris: mesh(q, p.t) }))
+  return wood.concat(rods(parts, p, basis).map((q) => ({ q, tris: mesh(q, q.length) })))
 }
 function box(items) {
   const min = [Infinity, Infinity, Infinity],
@@ -88,6 +91,11 @@ function raster(tri, vertices, env) {
       rgba[o] = light * (tri.side ? 139 : 247) + shade
       rgba[o + 1] = light * (tri.side ? 84 : 199) + shade - (selected ? 16 : 0)
       rgba[o + 2] = light * (tri.side ? 45 : 139) + shade - (selected ? 22 : 0)
+      if (env.metal) {
+        rgba[o] = light * 87
+        rgba[o + 1] = light * 112
+        rgba[o + 2] = light * 135
+      }
       rgba[o + 3] = 255
     }
   }
@@ -225,6 +233,7 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
     item.shift = shift
     env.index = i + 1
     env.selected = q.id === active
+    env.metal = q.metal
     for (const tri of tris)
       raster(
         tri,
@@ -337,7 +346,10 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
     down,
     eye,
     screen: (pt) => project(pt).map((v) => v / ratio),
-    pick: (x, y) => items[env.ids[Math.floor(x * ratio) + Math.floor(y * ratio) * w] - 1]?.q.id,
+    pick: (x, y) => {
+      const q = items[env.ids[Math.floor(x * ratio) + Math.floor(y * ratio) * w] - 1]?.q
+      return q?.owner || q?.id
+    },
     scale: scale / ratio,
   }
 }

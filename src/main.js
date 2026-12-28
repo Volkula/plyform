@@ -1,3 +1,5 @@
+import { canPivot } from './axles.js'
+import { pivotEditor } from './pivot-editor.js'
 import { fav } from './gallery.js'
 import { catalogue } from './examples.js'
 import { arrangeInside } from './housing.js'
@@ -600,6 +602,15 @@ function properties() {
       html += block('Проверка', q.warnings.map((s) => `<div class="warn">${s}</div>`).join(''))
     html += block('', btn('root', Settings2, 'Параметры сборки', 'bordered full'))
   }
+  if (mode === 'model' && canPivot(q) && !p.axles?.some((a) => a.base === q.id))
+    html =
+      block(
+        'Вращение',
+        btn('pivot', Axis3d, q.journal ? 'Настроить ось' : 'Добавить ось', 'bordered full') +
+          (q.journal
+            ? '<small>Потяните деталь влево или вправо · ' + q.journal.angle + '°</small>'
+            : ''),
+      ) + html
   if (mode !== 'sheet' && (q || parts.length))
     html =
       block(
@@ -688,7 +699,7 @@ function status() {
     len = parts.reduce((s, q) => s + q.len, 0)
   $('footer').innerHTML =
     `<span class="row">${icon(Layers)} Деталей · ${parts.length}</span>${sep}<span>Вырезов · ${cnt}</span><span class="optional">Рез · ${(len / 1000).toFixed(2)} м</span>
-   ${space}<span class="desktop mute">${mode === 'model' ? (p.type === 'counter' ? 'Нажмите на обод или знак, чтобы повернуть диск' : 'Тяните деталь · Фон — вращение · Alt — без привязки') : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
+   ${space}<span class="desktop mute">${mode === 'model' ? (p.type === 'counter' ? 'Нажмите на обод или знак, чтобы повернуть диск' : parts.some((q) => q.journal || q.fold || q.timewheel || q.pivot) ? 'Тяните подвижную деталь по горизонтали · Фон — вращение камеры' : 'Тяните деталь · Фон — вращение · Alt — без привязки') : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
    ${btn('check', warnings.length || layoutError ? TriangleAlert : ShieldCheck, warnings.length || layoutError ? 'Проверить · ' + (warnings.length + Number(!!layoutError)) : 'Проверка пройдена', warnings.length || layoutError ? 'warn' : 'good')}`
 }
 function ui() {
@@ -904,6 +915,7 @@ function setCuts(cuts) {
 }
 function deleteCut() {
   if (!currentCut()) return
+  if (currentCut().axle !== undefined) return notify('Снимите ось в параметрах вращения')
   if (currentCut().auto && selected().kitPart) return notify('Вырез задан в параметрах сборки')
   if (currentCut().auto && p.type === 'hinge') return notify('Отверстие задаётся в параметрах петли')
   change(() => {
@@ -1035,6 +1047,13 @@ function action(code) {
     q = selected()
   if (dialog.open) dialog.close()
   switch (a) {
+    case 'pivot':
+      pivotEditor(p, q, parts, (axles) =>
+        change(() => {
+          p.axles = axles
+        }),
+      )
+      break
     case 'art': {
       const target = q || parts[0]
       if (target) engraving(target, (data) => change(() => Object.assign(override(target.id), data)))
@@ -1345,6 +1364,7 @@ function action(code) {
     case 'remove':
       if (q.counter) return notify('Диски и панели задаются в генераторе счётчика')
       change(() => {
+        if (p.axles) p.axles = p.axles.filter((a) => a.part !== active && a.base !== active)
         override(active).deleted = true
         active = null
         mode = 'model'
@@ -1601,7 +1621,7 @@ function moveCut(c, dx, dy) {
     : { ...c, x: x(c.x), y: y(c.y) }
 }
 function canMove(q) {
-  return q && !q.pivot && !q.counter && !q.mechanism
+  return q && !q.pivot && !q.journal && !q.counter && !q.mechanism
 }
 function startMove(e, axis = null) {
   if (!scene || exploding || drag.pan) return

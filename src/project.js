@@ -4,7 +4,7 @@ import { counts, validLabel } from './glyphs.js'
 import { recipe, kitRange, crests } from './kits.js'
 import { arrangements, shells, collision } from './sculpt.js'
 import { weight } from './counter.js'
-import { preset } from './model.js'
+import { preset, compute } from './model.js'
 export function parseProject(text) {
   const p = JSON.parse(text)
   function check(condition) {
@@ -242,6 +242,21 @@ export function parseProject(text) {
   n(p.weak, 0.5, 12)
   n(p.sheetW, 50, 5000)
   n(p.sheetH, 50, 5000)
+  if (p.axles !== undefined) {
+    check(Array.isArray(p.axles) && p.axles.length <= 100)
+    const moving = new Set()
+    for (const a of p.axles) {
+      id(a.part)
+      if (a.base !== '') id(a.base)
+      check(!moving.has(a.part))
+      moving.add(a.part)
+      n(a.x, 0, 5000)
+      n(a.y, 0, 5000)
+      n(a.diameter, 1, 12)
+      n(a.angle, -180, 180)
+    }
+    check(p.axles.every((a) => !moving.has(a.base)))
+  }
   check(Array.isArray(p.extra) && p.extra.length <= 180)
   check(new Set(p.extra.map((q) => q.id)).size === p.extra.length)
   check(p.changes && !Array.isArray(p.changes))
@@ -253,5 +268,6 @@ export function parseProject(text) {
     id(key)
     inspect(q, false)
   }
+  if (p.axles?.length) compute(p)
   return p
 }

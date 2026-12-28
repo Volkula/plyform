@@ -7,6 +7,8 @@ export function world(q, point, t) {
   const [u, v, n] = basis[q.axis],
     out = q.pos.slice()
   let [x, y, z] = point
+  if (q.journal)
+    [x, y] = rotatePoint([x, y], q.journal.x, q.journal.y, (q.journal.angle * Math.PI) / 180)
   if (q.turn) [x, y] = rotatePoint([x, y], q.w / 2, q.h / 2, q.turn)
   if (q.bend) {
     const { start, end, radius } = q.curve || bendInfo(q)

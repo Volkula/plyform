@@ -1,3 +1,4 @@
+import { mountAxles } from './axles.js'
 import C from 'clipper-lib'
 import { kitParts } from './kits.js'
 import { lettering } from './lettering.js'
@@ -251,7 +252,7 @@ export function snap(part, edge, t, id) {
   return panel(id, names[axis], axis, pos, dims[a], dims[b], { anchor: { parent: part.id, edge } })
 }
 function joint(a, b, p) {
-  if (a.managed || b.managed) return
+  if (a.managed || b.managed || a.journal || b.journal) return
   if (a.counter && b.counter) return
   if (a.kitPart && b.kitPart && (a.id === 'rail' || a.id.startsWith('foot')) && b.id.startsWith('piece'))
     return
@@ -385,6 +386,24 @@ function finish(q, p) {
   const base = q.outline || [rounded(0, 0, q.w, q.h, q.r)]
   const body = boolean(base, q.notches)
   const holes = q.cuts.map(cutPath)
+  if (q.cuts.some((c) => c.axle !== undefined)) {
+    const material = body.filter((path) => area(path) > 0)
+    const discs = [
+      ...body.filter((path) => area(path) < 0),
+      ...holes.filter((_, i) => q.cuts[i].axle === undefined),
+    ]
+    q.cuts.forEach((c, i) => {
+      if (c.axle === undefined) return
+      const hole = holes[i],
+        rim = offset([hole], 0.05)
+      if (
+        boolean(rim, material).length ||
+        (discs.length && boolean(rim, discs, C.ClipType.ctIntersection).length)
+      )
+        throw Error('Ось вне материала или на вырезе · ' + q.name)
+      discs.push(hole)
+    })
+  }
   if (
     holes.some(
       (hole) => q.notches.length && boolean([hole], q.notches, C.ClipType.ctIntersection).length,
@@ -447,6 +466,7 @@ export function panelRisks(p) {
 }
 export function compute(p) {
   const parts = partsOf(p)
+  mountAxles(parts, p, basis)
   parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => joint(a, b, p)))
   for (const q of parts) finish(q, p)
   return parts
