@@ -1003,3 +1003,52 @@ dialog .entry div {
     display: none;
   }
 }
+.favorites {
+  border-block: 1px solid var(--line);
+  padding: 12px 3px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.favorites > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.favorites b {
+  font-size: 13px;
+}
+.favorites b span {
+  color: #df751a;
+}
+.favorites .bordered {
+  padding: 5px 8px;
+  font-size: 12px;
+  height: 30px;
+}
+.favorites small {
+  line-height: 1.45;
+  color: var(--mute);
+}
+.favorites nav {
+  display: grid;
+  max-height: 180px;
+  overflow: auto;
+  gap: 3px;
+}
+.favorites .shortcut {
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 6px 4px;
+  color: var(--ink);
+}
+.favorites .shortcut .i {
+  color: var(--hot);
+  flex-shrink: 0;
+}
+.favorites .shortcut span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

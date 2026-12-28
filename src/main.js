@@ -302,9 +302,7 @@ function pieceIcon(q) {
 function sidebar() {
   tree.innerHTML = `<div class="block">
   ${head('<div class="row">Детали <span class="count">' + parts.length + '</span></div>', btn('tree', X, '', 'mobile tree', 'Закрыть'))}
-  ${btn('dungeon', Grid2X2, 'Подземелье', 'full bordered createCounter')}
-  ${btn('initiative', ListOrdered, 'Трекер инициативы', 'full bordered createCounter')}
-  ${btn('counters', Dices, 'Счётчик', 'full bordered createCounter')}
+  ${favoritePanel()}
   <div><div class="item root ${active ? '' : 'active'}">${btn('root', Box, 'Вся сборка', 'pick')}</div>
   <div class="treeList">${parts
     .map(
@@ -315,7 +313,7 @@ function sidebar() {
     .join('')}</div></div>
   ${btn('add', Plus, 'Добавить деталь', 'full add')}
 </div>
-  <div class="block group">${btn('templates', LayoutGrid, 'Шаблоны') + btn('file', FolderOpen, 'Проект') + btn('help', BookOpen, 'Как работать')}</div>`
+  <div class="block group">${btn('file', FolderOpen, 'Проект') + btn('help', BookOpen, 'Как работать')}</div>`
 }
 const globalFields = () =>
   block(
@@ -1006,12 +1004,16 @@ function finish() {
 
 const shelfKey = 'plyform:shelf:1'
 function shelf() {
-  const data = JSON.parse(localStorage.getItem(shelfKey) || '{"projects":[],"pins":[]}')
-  return data
+  try {
+    const data = JSON.parse(localStorage.getItem(shelfKey))
+    if (Array.isArray(data?.projects) && Array.isArray(data?.pins)) return data
+  } catch {}
+  return { projects: [], pins: [] }
 }
 const saveShelf = (data) => {
   try {
     localStorage.setItem(shelfKey, JSON.stringify(data))
+    sidebar()
   } catch {
     throw Error('Недостаточно места в браузере. Сохраните JSON через меню проекта.')
   }
@@ -1047,9 +1049,8 @@ function projectList(home = false) {
         .join(''),
   )
 }
-function templates() {
-  const { pins, projects } = shelf()
-  const types = [
+function templateTypes() {
+  return [
     ['dungeon', Grid2X2, 'Подземелье', 'Плитки, стены, двери и лестницы'],
     ['initiative', ListOrdered, 'Трекер инициативы', 'Участники, гербы и порядок хода'],
     ['sample:spire', ListOrdered, 'Башня инициативы', 'Сменные имена и номера'],
@@ -1063,6 +1064,22 @@ function templates() {
     ['preset:hinge', Axis3d, 'Осевая петля', 'Створки и проушины'],
     ['preset:blank', Layers, 'Своя конструкция', 'Начать с одной панели'],
   ]
+}
+function favoritePanel() {
+  const { pins, projects } = shelf()
+  const picks = [
+    ...templateTypes().filter(([op]) => pins.includes(op)),
+    ...projects.flatMap((q, i) => (q.star ? [['reopen:' + i, Layers, q.data.name]] : [])),
+    ...catalogue.filter((k) => fav.has(k.id)).map((k) => ['sample:' + k.id, LayoutGrid, k.name]),
+  ]
+  const html = picks
+    .map(([op, ic, name]) => btn(op, ic, '<span>' + esc(name) + '</span>', 'shortcut', name))
+    .join('')
+  return `<section class="favorites"><div><b><span>★</span> Избранное</b>${btn('templates', null, 'Шаблоны', 'bordered', 'Шаблоны и избранное')}</div>${picks.length ? '<nav>' + html + '</nav>' : '<small>Отметьте ★ в шаблонах, проектах или библиотеке.</small>'}</section>`
+}
+function templates() {
+  const { pins, projects } = shelf()
+  const types = templateTypes()
   const typeRows = types.map(([op, ic, name, desc], i) => ({
     pinned: pins.includes(op),
     html: `<div class="templateRow">${entry(op, ic, name, desc)}${btn('pin:' + op.replace(':', '.'), null, pins.includes(op) ? '★' : '☆', 'bordered', 'Закрепить · ' + name)}</div>`,
@@ -1146,7 +1163,7 @@ function action(code) {
       )
       break
     case 'library':
-      library(p.t, openProject, saveFile)
+      library(p.t, openProject, saveFile, sidebar)
       break
     case 'templates':
       templates()

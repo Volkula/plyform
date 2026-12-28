@@ -11,7 +11,7 @@ try {
 } catch {}
 const categories = ['Все', '★ Избранное', ...new Set(catalogue.map((k) => k.category))]
 const norm = (s) => s.trim().toLowerCase().replaceAll('ё', 'е')
-export function library(stock, open, save) {
+export function library(stock, open, save, onChange = () => {}) {
   let t = stock === 4 ? 4 : 3,
     filter = 0,
     query = '',
@@ -96,6 +96,7 @@ export function library(stock, open, save) {
       try {
         localStorage.setItem(key, JSON.stringify([...fav]))
       } catch {}
+      onChange()
       if (filter !== 1) {
         const star = find('[data-op="' + op + '"]')
         star.textContent = fav.has(id) ? '★' : '☆'
