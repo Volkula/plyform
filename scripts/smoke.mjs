@@ -142,8 +142,10 @@ assert.equal(state().placements.length, 6)
 set('shell', 'cog')
 assert.equal(state().shell, 'cog')
 click('assembly')
-assert.match(dialog.textContent, /ENGRAVE/)
-click('close')
+assert.ok($('.pageStage canvas'))
+op('next')
+assert.equal($('.pageno').textContent, '2 / 2')
+op('close')
 for (const name of ['tray-4mm.json', 'gauge-4mm.svg', 'gauge-3mm.dxf']) {
   const file = { name, text: async () => readFileSync('examples/' + name, 'utf8') }
   const before = JSON.stringify(state())

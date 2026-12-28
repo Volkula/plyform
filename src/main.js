@@ -1,4 +1,5 @@
 import './style.css'
+import { guide } from './guide.js'
 import { dialEditor, shellOptions } from './dial-editor.js'
 import { arrangements } from './sculpt.js'
 import { library } from './gallery.js'
@@ -376,7 +377,7 @@ function counterSettings() {
         `<select aria-label="Рисунок" data-key="design">${themes.map(([key, title]) => `<option value="${key}" ${p.design === key ? 'selected' : ''}>${title}</option>`).join('')}</select>
         <select aria-label="Форма корпуса" data-key="shell">${shellOptions(p)}</select>
      <label>Надпись<input aria-label="Надпись" data-key="caption" maxlength="20" placeholder="Без надписи" value="${esc(p.caption)}"></label>` +
-        btn('assembly', BookOpen, 'Схема сборки', 'bordered full'),
+        btn('assembly', BookOpen, 'Схема сборки · PDF', 'bordered full'),
     ) +
     block(
       'Механизм',
@@ -387,16 +388,6 @@ function counterSettings() {
         `<small>Панель ${round(w)} × ${round(h)} мм<br>Толщина сборки ${stack} мм</small>`,
     ) +
     globalFields()
-  )
-}
-function counterGuide() {
-  modal(
-    'Сборка счётчика',
-    `<p><b>1. Гравировка.</b> Выполните синие линии ENGRAVE на лицевой стороне и дисках, затем красные контуры CUT. Заднюю панель оставьте без рисунка.</p>
-    <p><b>2. Оси.</b> Разъёмные оси · ${p.digits} шт. с гладким стержнем Ø ${p.axle} мм. Отверстия в крышках Ø ${round(p.axle + 0.15)} мм, в дисках Ø ${round(p.axle + 0.45)} мм.</p>
-    <p><b>3. Порядок слоёв.</b> Задняя панель → диски цифрами вверх слева направо по шкалам (число цифр — ${scales(p).join(', ')}) → лицевая панель. ${p.digits === 2 ? 'Выставьте нули к центру.' : 'Выставьте нули вверх.'}</p>
-    <p>Оставьте между головками осей ${round(3 * p.t + p.gap)} мм для трёх слоёв и зазора ${p.gap} мм. Подберите длину по реальной толщине. Проверьте, что диски вращаются без заедания, и отрегулируйте трение.</p>
-    <small>Оси и шайбы приобретаются отдельно. Каждый разряд вращается вручную. Шагового фиксатора и автоматического переноса разрядов нет.</small>`,
   )
 }
 function properties() {
@@ -432,7 +423,8 @@ function properties() {
     html +=
       block(
         k.name,
-        field(title, 'unit', p.unit, min, max) +
+        btn('assembly', BookOpen, 'Схема сборки · PDF', 'full bordered') +
+          field(title, 'unit', p.unit, min, max) +
           (k.kind === 'vault'
             ? field('Глубина', 'depth', p.depth, 3, 50, 1) +
               '<small>Рамок · ' +
@@ -811,6 +803,7 @@ function openExport() {
       (sheets.length > 1
         ? entry('sheet', LayoutGrid, 'Выбрать лист', 'Для каждого листа сохраните отдельный файл')
         : '') +
+      entry('assembly', BookOpen, 'Схема сборки · PDF', 'Сборочный вид и ведомость деталей на A4') +
       entry('save:stl', FileBox, 'STL · сборка', 'Все детали в сборе, Z вверх, мм') +
       entry('save:json', FileJson, 'Проект Plyform', 'Редактируемая копия со всеми деталями') +
       entry(
@@ -840,7 +833,10 @@ function saveFile(data, name, ext) {
   const link = document.createElement('a')
   link.download = name.replace(/[^\p{L}\p{N} _-]/gu, '_') + '.' + ext
   link.href = URL.createObjectURL(
-    new Blob([data], { type: ext === 'svg' ? 'image/svg+xml' : 'application/octet-stream' }),
+    new Blob([data], {
+      type:
+        ext === 'pdf' ? 'application/pdf' : ext === 'svg' ? 'image/svg+xml' : 'application/octet-stream',
+    }),
   )
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
@@ -1000,7 +996,7 @@ function action(code) {
       )
       break
     case 'assembly':
-      counterGuide()
+      guide(p, parts, saveFile)
       break
     case 'wheel': {
       const i = Number(arg),
@@ -1073,7 +1069,7 @@ function action(code) {
       select(null, 'sheet')
       break
     case 'editName':
-      if (q.counter) return counterGuide()
+      if (q.counter) return guide(p, parts, saveFile)
       modal('Название детали', textField('q.name', q.name))
       break
     case 'undo':
