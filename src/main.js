@@ -1,3 +1,5 @@
+import { fav } from './gallery.js'
+import { catalogue } from './examples.js'
 import { arrangeInside } from './housing.js'
 import { symbolEditor } from './symbol-editor.js'
 import { adaptLabels, token, tokenName, fitLines } from './glyphs.js'
@@ -273,12 +275,13 @@ function update() {
 }
 function header() {
   $('#header').innerHTML =
-    `<div class="brand"><svg viewBox="0 0 38 38"><rect x="1" y="1" width="36" height="36" rx="10" fill="#f16127"/><path fill="white" d="m6 14 13-7 13 7-13 7z"/><path d="m7 19 12 6.5L31 19M7 24l12 6.5L31 24" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Plyform</span></div>${sep}
+    `<button class="brand" data-do="home" title="Главная страница"><svg viewBox="0 0 38 38"><rect x="1" y="1" width="36" height="36" rx="10" fill="#f16127"/><path fill="white" d="m6 14 13-7 13 7-13 7z"/><path d="m7 19 12 6.5L31 19M7 24l12 6.5L31 24" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Plyform</span></button>${sep}
   ${btn('tree', PanelLeft, '', 'mobile tree', 'Детали')}
   <button id="fileMenu" data-do="file"><span id="title">${esc(p.name)}</span>${icon(ChevronDown)}</button>${sep}
   <div class="row">${btn('undo', Undo2, '', '', 'Отменить · Ctrl+Z', !undo.length)}${btn('redo', Redo2, '', 'optional', 'Повторить · Ctrl+Y', !redo.length)}</div>
   <small class="row saved" title="Хранится в этом браузере">${icon(saved ? CloudCheck : TriangleAlert)}${saved ? 'Сохранено локально' : 'Сохраните в файл'}</small>
   ${space}${btn('help', CircleHelp, '', 'desktop', 'Справка')}
+  ${btn('projects', FolderOpen, '<span class="caption">Проекты</span>', 'bordered', 'Управление проектами')}
   ${btn('library', LayoutGrid, '<span class="caption">Библиотека</span>', 'bordered', 'Библиотека проектов')}
   ${btn('import', Upload, '<span class="caption">Импорт</span>', 'bordered', 'Импорт SVG, DXF или проекта')}
   ${btn('export', Download, '<span class="caption">Экспорт</span>', 'primary', 'Экспорт')}
@@ -919,6 +922,93 @@ function finish() {
   })
 }
 
+const shelfKey = 'plyform:shelf:1'
+function shelf() {
+  const data = JSON.parse(localStorage.getItem(shelfKey) || '{"projects":[],"pins":[]}')
+  return data
+}
+const saveShelf = (data) => {
+  try {
+    localStorage.setItem(shelfKey, JSON.stringify(data))
+  } catch {
+    throw Error('Недостаточно места в браузере. Сохраните JSON через меню проекта.')
+  }
+}
+function projectList(home = false) {
+  const { projects } = shelf()
+  const recent = projects.slice(0, home ? 3 : projects.length)
+  modal(
+    home ? 'Plyform · Главная' : 'Мои проекты',
+    (home
+      ? entry('close', Layers, 'Продолжить работу', esc(p.name)) +
+        entry('templates', FilePlus2, 'Новый из шаблона', 'Избранное и свои конструкции') +
+        entry('library', LayoutGrid, 'Библиотека', 'Готовые проекты для фанеры 3 и 4 мм') +
+        entry('projects', FolderOpen, 'Все проекты')
+      : `<small>Именованные копии хранятся только в этом браузере. Изменения в редакторе сохраняются в текущем черновике. Для резервной копии скачайте JSON.</small>
+ <input id="copyName" aria-label="Название копии" maxlength="80" value="${esc(p.name)}">
+ <div class="row">${btn('store', Save, 'Сохранить копию', 'primary')}${btn('store:star', null, '★ В шаблоны', 'bordered')}</div>`) +
+      entry(
+        'import',
+        Upload,
+        'Загрузить проект или вектор',
+        'После открытия его можно сохранить как шаблон',
+      ) +
+      (recent.length ? '<b>Сохранённые копии</b>' : '') +
+      recent
+        .map(
+          (
+            { data, stamp, star },
+            i,
+          ) => `<div class="projectRow">${entry('reopen:' + i, Layers, esc(data.name), esc(stamp) + ' · ' + esc(data.t) + ' мм')}
+ ${home ? '' : `<div class="row">${btn('starCopy:' + i, null, star ? '★' : '☆', 'bordered', 'В избранные шаблоны') + btn('renameCopy:' + i, Pencil, '', 'icon', 'Переименовать') + btn('replaceCopy:' + i, Save, '', 'icon', 'Обновить копию') + btn('downloadCopy:' + i, Download, '', 'icon', 'Скачать JSON') + btn('removeCopy:' + i, Trash2, '', 'icon', 'Удалить копию')}</div>`}</div>`,
+        )
+        .join(''),
+  )
+}
+function templates() {
+  const { pins, projects } = shelf()
+  const types = [
+    ['initiative', ListOrdered, 'Трекер инициативы', 'Участники, гербы и порядок хода'],
+    ['counters', Dices, 'Счётчик', 'Редактор корпуса и шкал'],
+    ['preset:tray', Grid2X2, 'Органайзер', 'Съёмные перегородки'],
+    ['preset:box', Box, 'Шкатулка', 'Шесть панелей с шипами'],
+    ['preset:shelf', LayoutGrid, 'Стеллаж', 'Полки и секции'],
+    ['preset:bend', UnfoldHorizontal, 'Гибкая петля', 'Заготовка с прорезями'],
+    ['preset:hinge', Axis3d, 'Осевая петля', 'Створки и проушины'],
+    ['preset:blank', Layers, 'Своя конструкция', 'Начать с одной панели'],
+  ]
+  const typeRows = types.map(([op, ic, name, desc], i) => ({
+    pinned: pins.includes(op),
+    html: `<div class="templateRow">${entry(op, ic, name, desc)}${btn('pin:' + op.replace(':', '.'), null, pins.includes(op) ? '★' : '☆', 'bordered', 'Закрепить · ' + name)}</div>`,
+  }))
+  const starred =
+    projects
+      .map((r, i) => (r.star ? entry('reopen:' + i, Layers, esc(r.data.name), 'Мой шаблон') : ''))
+      .join('') +
+    catalogue
+      .filter((k) => fav.has(k.id))
+      .map((k) => entry('sample:' + k.id, LayoutGrid, k.name, '★ Библиотека'))
+      .join('')
+  modal(
+    'Шаблоны',
+    entry('library', LayoutGrid, 'Библиотека проектов', 'Звёздочка добавляет проект в это меню') +
+      '<div class="row">' +
+      btn('store:quick', null, '★ Сохранить текущий', 'bordered') +
+      btn('import', Upload, 'Загрузить', 'bordered') +
+      '</div><small>Откройте свой JSON, SVG или DXF и сохраните текущий проект здесь. Копиями можно управлять в «Проектах».</small>' +
+      (starred || typeRows.some((r) => r.pinned) ? '<b>Избранное</b>' : '') +
+      typeRows
+        .filter((r) => r.pinned)
+        .map((r) => r.html)
+        .join('') +
+      starred +
+      '<b>Типы конструкций</b>' +
+      typeRows
+        .filter((r) => !r.pinned)
+        .map((r) => r.html)
+        .join(''),
+  )
+}
 function action(code) {
   const [a, arg] = code.split(':'),
     q = selected()
@@ -951,25 +1041,83 @@ function action(code) {
       library(p.t, openProject, saveFile)
       break
     case 'templates':
-      modal(
-        'Шаблоны',
-        '<small>Шаблон заменит сборку. Вернуться можно через отмену.</small>' +
-          entry('library', LayoutGrid, 'Библиотека проектов', '3D-превью · фанера 3 и 4 мм') +
-          entry(
-            'initiative',
-            ListOrdered,
-            'Трекер инициативы',
-            'Таблички с именами, гербы, очередь ходов',
-          ) +
-          entry('counters', Dices, 'Счётчик', 'От 1 до 7 дисков, гравировка и окошки') +
-          entry('preset:tray', Grid2X2, 'Органайзер', 'Ручки и съёмные перегородки') +
-          entry('preset:box', Box, 'Шкатулка', 'Шесть панелей с шипами') +
-          entry('preset:shelf', LayoutGrid, 'Стеллаж', 'Полки и вертикальные секции') +
-          entry('preset:bend', UnfoldHorizontal, 'Гибкая петля', 'Гнутая заготовка с прорезями') +
-          entry('preset:hinge', Axis3d, 'Осевая петля', 'Две створки и четыре проушины под стержень') +
-          entry('preset:blank', Layers, 'Своя конструкция', 'Начать с одной панели'),
-      )
+      templates()
       break
+    case 'home':
+      projectList(true)
+      break
+    case 'projects':
+      projectList()
+      break
+    case 'sample':
+      openProject(example(arg, p.t))
+      break
+    case 'pin': {
+      const s = shelf(),
+        op = arg.replace('.', ':')
+      s.pins = s.pins.includes(op) ? s.pins.filter((x) => x !== op) : [op, ...s.pins]
+      saveShelf(s)
+      templates()
+      break
+    }
+    case 'store': {
+      const s = shelf(),
+        name = (arg === 'quick' ? p.name : $('#copyName').value.trim()) || p.name
+      s.projects.unshift({
+        data: { ...p, name },
+        stamp: new Date().toLocaleDateString('ru'),
+        star: !!arg,
+      })
+      saveShelf(s)
+      if (arg === 'quick') templates()
+      else projectList()
+      break
+    }
+    case 'reopen':
+    case 'starCopy':
+    case 'renameCopy':
+    case 'saveName':
+    case 'downloadCopy':
+    case 'removeCopy':
+    case 'forget':
+    case 'replaceCopy':
+    case 'replaceNow': {
+      const s = shelf(),
+        r = s.projects[+arg]
+      if (a === 'reopen') return openProject(parseProject(JSON.stringify(r.data)))
+      if (a === 'downloadCopy') {
+        saveFile(JSON.stringify(r.data, null, 2), r.data.name, 'json')
+        return projectList()
+      }
+      if (a === 'removeCopy' || a === 'replaceCopy')
+        return modal(
+          esc(r.data.name),
+          '<small>Изменится только сохранённая копия.</small>' +
+            btn('projects', null, 'Отмена', 'bordered') +
+            btn(
+              (a === 'removeCopy' ? 'forget:' : 'replaceNow:') + arg,
+              null,
+              a === 'removeCopy' ? 'Удалить копию' : 'Заменить текущей сборкой',
+              'primary',
+            ),
+        )
+      if (a === 'renameCopy')
+        return modal(
+          'Название копии',
+          `<input id="copyName" maxlength="80" value="${esc(r.data.name)}">` +
+            btn('saveName:' + arg, Save, 'Сохранить', 'primary'),
+        )
+      if (a === 'saveName') r.data.name = $('#copyName').value.trim() || r.data.name
+      if (a === 'starCopy') r.star = !r.star
+      if (a === 'forget') s.projects.splice(+arg, 1)
+      if (a === 'replaceNow') {
+        r.data = { ...p, name: r.data.name }
+        r.stamp = new Date().toLocaleDateString('ru')
+      }
+      saveShelf(s)
+      projectList()
+      break
+    }
     case 'help':
       modal(
         'Как работать',

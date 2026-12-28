@@ -4,7 +4,7 @@ import { scene, preview } from './preview.js'
 import { compute } from './model.js'
 
 const key = 'plyform:stars'
-const fav = new Set()
+export const fav = new Set()
 try {
   for (const id of JSON.parse(localStorage.getItem(key) || '[]'))
     if (catalogue.some((k) => k.id === id)) fav.add(id)

@@ -960,3 +960,46 @@ dialog a {
     bottom: 68px;
   }
 }
+button.brand {
+  padding: 0;
+  flex-shrink: 0;
+}
+.templateRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  gap: 6px;
+}
+.templateRow .bordered,
+.projectRow .bordered {
+  font-size: 19px;
+  color: #c0551f;
+  height: 100%;
+  padding: 6px;
+}
+.projectRow {
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.projectRow .row {
+  justify-content: flex-end;
+}
+dialog button.entry {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  flex-shrink: 0;
+}
+dialog .entry div {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  #header {
+    gap: 3px;
+  }
+  #header button {
+    padding-inline: 5px;
+  }
+  #header [data-do='library'] {
+    display: none;
+  }
+}
