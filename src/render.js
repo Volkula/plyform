@@ -124,7 +124,7 @@ function shade(env, scale, chosen) {
     } else for (let j = 0; j < 3; j++) rgba[k * 4 + j] *= s
   }
 }
-export function render(canvas, items, p, view, active, ratio = 1, fast = false) {
+export function render(canvas, items, p, view, active, ratio = 1, fast = false, toolbarWidth = 0) {
   const w = canvas.width,
     h = canvas.height,
     ctx = canvas.getContext('2d')
@@ -140,14 +140,19 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false) 
   const { min, max, center } = box(items),
     delta = sub(max, min)
   const extent = (axis) => dot(axis.map(Math.abs), delta)
+  // Leave space on both sides for the extension lines and dimension labels.
+  const inset = toolbarWidth * ratio
+  const available = Math.max(w * 0.35, Math.min(w * 0.76, w - inset - 116 * ratio))
+  const centerX = (w + inset) / 2 + pan[0] * ratio
+  const centerY = h * 0.48 + pan[1] * ratio
   const scale =
-    (Math.min((w * 0.76) / Math.max(1, extent(right)), (h * 0.68) / Math.max(1, extent(down))) * zoom) /
+    (Math.min(available / Math.max(1, extent(right)), (h * 0.68) / Math.max(1, extent(down))) * zoom) /
     (1 + spread * 0.65)
   const project = (p, shift = zero()) => {
     const v = sub(add(p, shift), center)
     return [
-      w / 2 + scale * dot(v, right) + pan[0] * ratio,
-      h * 0.48 + scale * dot(v, down) + pan[1] * ratio,
+      centerX + scale * dot(v, right),
+      centerY + scale * dot(v, down),
       scale * dot(v, eye),
     ]
   }
@@ -222,7 +227,7 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false) 
       if (L < 64 * ratio || length < 1) return
       let dx = (b - y) / L,
         dy = (x - a) / L
-      if (dx * (x + a - w) + dy * (y + b - h) < 0) {
+      if (dx * (x + a - 2 * centerX) + dy * (y + b - 2 * centerY) < 0) {
         dx *= -1
         dy *= -1
       }

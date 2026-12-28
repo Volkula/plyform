@@ -3,6 +3,17 @@ import assert from 'node:assert/strict'
 import { compute, preset, layout, area, gauge, snap, bounds } from '../src/model.js'
 import { mesh, stl } from '../src/mesh.js'
 import { dxf, svg, readVector } from '../src/io.js'
+
+test('fitted dimensions clear the vertical toolbar at a 1280px viewport', async () => {
+  const { createCanvas } = await import('@napi-rs/canvas')
+  const { render, prepare, viewDefault } = await import('../src/render.js')
+  const p = preset()
+  const canvas = createCanvas(734, 623)
+  const { labels } = render(canvas, prepare(compute(p), p), p, viewDefault(), null, 1, true, 61)
+  assert.equal(labels.length, 3)
+  assert.ok(labels.every(({ x }) => x - 20 > 61 && x + 20 < canvas.width))
+})
+
 for (const t of [3, 4])
   for (const type of ['tray', 'shelf', 'box', 'bend', 'hinge', 'blank'])
     test(type + ' ' + t + 'mm', () => {

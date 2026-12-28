@@ -494,7 +494,9 @@ function draw(fast = false) {
   )
   canvas.width = Math.round(w * ratio)
   canvas.height = Math.round(h * ratio)
-  scene = render(canvas, items, p, view, active, ratio, fast)
+  const tools = $('#tools > .float')
+  const toolbarWidth = window.innerWidth > 720 ? tools.offsetLeft + tools.offsetWidth : 0
+  scene = render(canvas, items, p, view, active, ratio, fast, toolbarWidth)
   $('#labels').innerHTML =
     scene.labels
       .map((a) => `<span class="dim" style="left:${a.x}px;top:${a.y}px">${a.value}</span>`)
