@@ -1,4 +1,5 @@
 import './style.css'
+import { dragDelta, place, handlePoints } from './drag.js'
 import notices from '../THIRD_PARTY.txt?raw'
 import license from '../LICENSE?raw'
 import {
@@ -136,6 +137,8 @@ let parts = [],
   offset2 = [0, 0],
   draft = [],
   drag,
+  magnetic = true,
+  moveFrame,
   timer,
   exploding = false
 const undo = [],
@@ -164,7 +167,8 @@ function persist() {
   }
   if (before !== saved) header()
 }
-function change(fn) {
+function change(fn, keepFrame = false) {
+  if (!keepFrame) delete view.frame
   const old = JSON.stringify(p)
   const previous = { active, mode, cut }
   try {
@@ -192,6 +196,7 @@ function change(fn) {
 }
 function history(from, to) {
   if (!from.length) return
+  delete view.frame
   to.push(JSON.stringify(p))
   p = JSON.parse(from.pop())
   cut = -1
@@ -435,7 +440,8 @@ function controls() {
     `<div class="float">${tool('select', MousePointer2, 'Выбор · V', interaction === 'select') + tool('pan', Hand, 'Перемещение · H', interaction === 'pan') + sep}
    ${
      model
-       ? tool('dims', Ruler, 'Размеры', view.dimensions) +
+       ? tool('magnet', Magnet, 'Привязка к краям и центрам · Alt отключает', magnetic) +
+         tool('dims', Ruler, 'Размеры', view.dimensions) +
          tool('explode', UnfoldHorizontal, 'Разнести детали', exploding) +
          tool('rotate', RotateCw, 'Повернуть на 90°') +
          sep +
@@ -468,7 +474,7 @@ function status() {
     len = parts.reduce((s, q) => s + q.len, 0)
   $('footer').innerHTML =
     `<span class="row">${icon(Layers)} Деталей · ${parts.length}</span>${sep}<span>Вырезов · ${cnt}</span><span class="optional">Рез · ${(len / 1000).toFixed(2)} м</span>
-   ${space}<span class="desktop mute">${mode === 'model' ? 'ЛКМ — вращение　 ПКМ — сдвиг　 Колесо — масштаб' : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
+   ${space}<span class="desktop mute">${mode === 'model' ? 'Тяните деталь · Фон — вращение · Alt — без привязки' : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
    ${btn('check', warnings.length || layoutError ? TriangleAlert : ShieldCheck, warnings.length || layoutError ? 'Проверить · ' + (warnings.length + Number(!!layoutError)) : 'Проверка пройдена', warnings.length || layoutError ? 'warn' : 'good')}`
 }
 function ui() {
@@ -496,7 +502,18 @@ function draw(fast = false) {
   canvas.height = Math.round(h * ratio)
   const tools = $('#tools > .float')
   const toolbarWidth = window.innerWidth > 720 ? tools.offsetLeft + tools.offsetWidth : 0
-  scene = render(canvas, items, p, view, active, ratio, fast, toolbarWidth)
+  const preview = drag?.preview
+  const picked = preview?.part || selected()
+  scene = render(
+    canvas,
+    preview?.items || items,
+    p,
+    { ...view, moving: !!preview },
+    picked?.id,
+    ratio,
+    fast,
+    toolbarWidth,
+  )
   $('#labels').innerHTML =
     scene.labels
       .map((a) => `<span class="dim" style="left:${a.x}px;top:${a.y}px">${a.value}</span>`)
@@ -504,6 +521,25 @@ function draw(fast = false) {
     (!items.length
       ? '<span class="dim" style="top:50%;left:50%">Добавьте или покажите деталь</span>'
       : '')
+  if (preview) {
+    const q = preview.part
+    const target = preview.target && parts.find((o) => o.id === preview.target)
+    $('#labels').innerHTML +=
+      `<div class="dragReadout ${target ? 'snapped' : ''}">${icon(target ? Magnet : MousePointer2)}<div><b>${esc(target ? 'Привязка · ' + target.name : q.name)}</b>
+      <div>${q.pos.map((v, i) => 'XYZ'[i] + ' ' + v).join('　')} мм</div>
+      ${q.links.length} стык. · ${q.notches.length} вырез. ${q.warnings.length ? ' · ⚠ ' + esc(q.warnings[0]) : ''}</div></div>`
+  }
+  if (canMove(picked) && interaction === 'select' && !picked.hidden && !exploding) {
+    const handles = handlePoints(picked, scene)
+    $('#labels').innerHTML += `<svg class="handles">${handles
+      .map(
+        ({ x, y, dx, dy }, i) => `<g style="--axis:${['#cc4520', '#148362', '#226dc6'][i]}">
+      <line x1="${x}" y1="${y}" x2="${x + dx}" y2="${y + dy}"/>
+      <circle data-axis="${i}" cx="${x + dx}" cy="${y + dy}" r="11"><title>Перемещать по ${'XYZ'[i]}</title></circle>
+      <text x="${x + dx}" y="${y + dy + 4}">${'XYZ'[i]}</text></g>`,
+      )
+      .join('')}</svg>`
+  }
 }
 let coord = { x: 0, y: 0, scale: 1 }
 function drawFlat() {
@@ -716,7 +752,7 @@ function action(code) {
     case 'help':
       modal(
         'Как работать',
-        `<p><b>1. Соберите основу.</b> Выберите шаблон, толщину фанеры и габариты. Для своей сборки нажмите на панель и выберите «Пристыковать панель». Пересечения прямоугольных панелей образуют стыки автоматически.</p>
+        `<p><b>1. Соберите основу.</b> Выберите шаблон, толщину фанеры и габариты. Для своей сборки нажмите на панель и выберите «Пристыковать панель». Тяните панель по основанию или за цветные оси X, Y, Z. Для подъёма можно удерживать Ctrl при захвате. Alt отключает магнит, Esc отменяет движение. Зелёные линии показывают стыки. Вращайте сцену за свободный фон.</p>
     <p><b>2. Измените контур.</b> Добавьте вырез щелчком, перетащите или задайте размеры. Для многоугольника поставьте вершины и нажмите Enter. Esc отменяет рисование. Внешний контур произвольной формы отключает автосоединения этой детали.</p>
     <p><b>3. Проверьте сборку.</b> Красным показаны узкие участки. Для гибкой петли настройте радиус, шаг и угол. Обязательно сделайте пробный рез и гиб.</p>
     <p><b>4. Экспортируйте.</b> Введите измеренную ширину реза. При сохранении SVG и DXF редактор смещает контуры на половину этой ширины. Сохраняйте листы по одному.</p>
@@ -889,6 +925,11 @@ function action(code) {
       controls()
       draw()
       break
+    case 'magnet':
+      magnetic = !magnetic
+      controls()
+      notify(magnetic ? 'Привязка включена' : 'Свободное перемещение')
+      break
     case 'dims':
       view.dimensions = !view.dimensions
       controls()
@@ -1051,17 +1092,73 @@ function moveCut(c, dx, dy) {
     ? { ...c, points: c.points.map(([a, b]) => [x(a), y(b)]) }
     : { ...c, x: x(c.x), y: y(c.y) }
 }
+function canMove(q) {
+  return q && !q.pivot && !q.counter && !q.mechanism
+}
+function startMove(e, axis = null) {
+  if (!scene || exploding || drag.pan) return
+  const r = canvas.getBoundingClientRect()
+  const id = axis !== null ? active : scene.pick(e.clientX - r.left, e.clientY - r.top)
+  const part = parts.find((q) => q.id === id)
+  if (!canMove(part)) return
+  Object.assign(drag, {
+    part,
+    axis: axis ?? (e.ctrlKey ? 1 : null),
+    camera: scene,
+    previousFrame: view.frame,
+  })
+}
+$('#labels').onpointerdown = (e) => {
+  if (e.target.dataset.axis === undefined) return
+  e.preventDefault()
+  canvas.onpointerdown(e, Number(e.target.dataset.axis))
+}
+function positionDrag(e) {
+  const { camera, part, x, y, axis } = drag
+  const delta = dragDelta(camera, e.clientX - x, e.clientY - y, axis)
+  const result = place(part, parts, delta, camera.scale, magnetic && !e.altKey)
+  drag.result = result
+  if (!moveFrame)
+    moveFrame = requestAnimationFrame(() => {
+      moveFrame = null
+      if (!drag?.result) return
+      const { pos, target } = drag.result
+      view.frame = drag.previousFrame || camera.bounds
+      try {
+        const changes = { ...p.changes, [part.id]: { ...p.changes[part.id], pos } }
+        const preview = compute({ ...p, changes })
+        drag.preview = {
+          part: preview.find((q) => q.id === part.id),
+          items: prepare(preview, p),
+          target,
+        }
+        draw(true)
+      } catch (err) {
+        cancelMove()
+        notify(err.message)
+      }
+    })
+}
+function cancelMove() {
+  if (drag?.part) view.frame = drag.previousFrame
+  drag = null
+  if (moveFrame) cancelAnimationFrame(moveFrame)
+  moveFrame = null
+  draw()
+}
 for (const el of [canvas, flat]) {
   el.oncontextmenu = (e) => e.preventDefault()
   el.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault()
+      if (drag) return
       zoom(Math.exp(-Math.sign(e.deltaY) * 0.11))
     },
     { passive: false },
   )
-  el.onpointerdown = (e) => {
+  el.onpointerdown = (e, axis = null) => {
+    if (drag) return
     const q = selected(),
       pan = e.button !== 0 || interaction === 'pan' || e.shiftKey
     el.setPointerCapture(e.pointerId)
@@ -1074,7 +1171,8 @@ for (const el of [canvas, flat]) {
       offset: mode === 'model' ? view.pan : offset2,
       id: e.pointerId,
     }
-    if (mode === 'model' || pan) return
+    if (mode === 'model') return startMove(e, axis)
+    if (pan) return
     if (mode === 'sheet') {
       const id = e.target.dataset.select
       if (id) select(id, 'sheet')
@@ -1109,6 +1207,14 @@ for (const el of [canvas, flat]) {
     }
   }
   el.onpointermove = (e) => {
+    if (!drag && el === canvas && scene) {
+      const r = canvas.getBoundingClientRect()
+      const id = scene.pick(e.clientX - r.left, e.clientY - r.top)
+      canvas.style.cursor =
+        interaction === 'select' && !exploding && canMove(parts.find((q) => q.id === id))
+          ? 'move'
+          : 'grab'
+    }
     if (!drag || drag.id !== e.pointerId) return
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
@@ -1118,6 +1224,9 @@ for (const el of [canvas, flat]) {
       const pos = [drag.offset[0] + dx, drag.offset[1] + dy]
       if (mode === 'model') view.pan = pos
       else offset2 = pos
+    } else if (drag.part) {
+      positionDrag(e)
+      return
     } else if (mode === 'model') {
       view.az = drag.az - dx * 0.008
       view.el = Math.max(-1.55, Math.min(1.55, drag.el + dy * 0.008))
@@ -1136,7 +1245,16 @@ for (const el of [canvas, flat]) {
     if (!drag || drag.id !== e.pointerId) return
     const old = drag
     drag = null
-    if (old.next) change(() => setCuts(selected().cuts.map((c, i) => (i === cut ? old.next : c))))
+    if (old.result) {
+      if (moveFrame) cancelAnimationFrame(moveFrame)
+      moveFrame = null
+      view.frame = old.previousFrame || old.camera.bounds
+      active = old.part.id
+      cut = -1
+      const { pos } = old.result
+      if (pos.every((v, i) => v === old.part.pos[i])) return ui()
+      change(() => (override(active).pos = pos), true)
+    } else if (old.next) change(() => setCuts(selected().cuts.map((c, i) => (i === cut ? old.next : c))))
     else if (!old.moved && !old.pan && mode === 'model' && scene) {
       const r = canvas.getBoundingClientRect()
       select(scene.pick(e.clientX - r.left, e.clientY - r.top) || null)
@@ -1145,12 +1263,17 @@ for (const el of [canvas, flat]) {
       draw()
     }
   }
-  el.onpointercancel = () => {
-    drag = null
-    draw()
+  el.onpointercancel = cancelMove
+  el.onlostpointercapture = () => {
+    if (drag) cancelMove()
   }
 }
 document.addEventListener('keydown', (e) => {
+  if (drag?.part) {
+    if (e.code === 'Escape') cancelMove()
+    else if (['KeyX', 'KeyY', 'KeyZ'].includes(e.code)) drag.axis = 'XYZ'.indexOf(e.code.at(-1))
+    return
+  }
   if (dialog.open) return
   if (e.target.matches('input,select')) {
     if (e.key === 'Enter') e.target.blur()

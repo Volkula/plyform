@@ -137,8 +137,11 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
   const right = [ca, 0, -sa],
     down = [sa * se, -ce, ca * se],
     eye = [sa * ce, se, ca * ce]
-  const { min, max, center } = box(items),
-    delta = sub(max, min)
+  const bounds = box(items)
+  const { min, max } = bounds,
+    { center } = view.frame || bounds
+  const delta = sub(max, min)
+  const fit = view.frame ? sub(view.frame.max, view.frame.min) : delta
   const extent = (axis) => dot(axis.map(Math.abs), delta)
   // Leave space on both sides for the extension lines and dimension labels.
   const inset = toolbarWidth * ratio
@@ -146,15 +149,15 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
   const centerX = (w + inset) / 2 + pan[0] * ratio
   const centerY = h * 0.48 + pan[1] * ratio
   const scale =
-    (Math.min(available / Math.max(1, extent(right)), (h * 0.68) / Math.max(1, extent(down))) * zoom) /
+    (Math.min(
+      available / Math.max(1, dot(right.map(Math.abs), fit)),
+      (h * 0.68) / Math.max(1, dot(down.map(Math.abs), fit)),
+    ) *
+      zoom) /
     (1 + spread * 0.65)
   const project = (p, shift = zero()) => {
     const v = sub(add(p, shift), center)
-    return [
-      centerX + scale * dot(v, right),
-      centerY + scale * dot(v, down),
-      scale * dot(v, eye),
-    ]
+    return [centerX + scale * dot(v, right), centerY + scale * dot(v, down), scale * dot(v, eye)]
   }
   const image = ctx.createImageData(w, h)
   const env = {
@@ -187,7 +190,7 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
   ctx.save()
   if (items.length && el > 0) {
     ctx.globalCompositeOperation = 'destination-over'
-    const [x, y] = project([center[0], min[1], center[2]])
+    const [x, y] = project([bounds.center[0], min[1], bounds.center[2]])
     ctx.translate(x, y)
     ctx.scale(
       Math.max(1, scale * extent(right) * 0.66),
@@ -214,7 +217,30 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
       ctx.stroke()
     }
   const labels = []
-  if (items.length && view.dimensions && !spread) {
+  if (view.moving) {
+    const moving = items.find((item) => item.q.id === active)?.q
+    ctx.save()
+    for (const { q } of items) {
+      if (!moving?.links.includes(q.id)) continue
+      const a = q.pos.map((v, i) => Math.max(v, moving.pos[i]))
+      const b = q.end.map((v, i) => Math.min(v, moving.end[i]))
+      const k = 3 - moving.axis - q.axis
+      for (const i of [moving.axis, q.axis]) a[i] = b[i] = (a[i] + b[i]) / 2
+      const [x, y] = project(a),
+        [u, v] = project(b)
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(u, v)
+      ctx.lineWidth = 5 * ratio
+      ctx.strokeStyle = '#ffffffbb'
+      ctx.stroke()
+      ctx.lineWidth = 2.8 * ratio
+      ctx.strokeStyle = '#008c70'
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+  if (items.length && view.dimensions && !spread && !view.moving) {
     const nearX = sa > 0 ? max[0] : min[0],
       nearZ = ca > 0 ? max[2] : min[2]
     const farX = sa > 0 ? min[0] : max[0],
@@ -259,6 +285,11 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
   }
   return {
     labels,
+    bounds,
+    right,
+    down,
+    eye,
+    screen: (pt) => project(pt).map((v) => v / ratio),
     pick: (x, y) => items[env.ids[Math.floor(x * ratio) + Math.floor(y * ratio) * w] - 1]?.q.id,
     scale: scale / ratio,
   }

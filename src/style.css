@@ -823,3 +823,60 @@ dialog a {
     font-size: 10px;
   }
 }
+
+.handles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #14213445);
+}
+.handles circle {
+  fill: var(--axis);
+  stroke: #fff;
+  stroke-width: 1.6;
+  pointer-events: all;
+  cursor: move;
+  touch-action: none;
+}
+.handles circle:hover {
+  stroke-width: 3;
+}
+.handles text {
+  fill: white;
+  text-anchor: middle;
+  font:
+    bold 11px Plex,
+    monospace;
+}
+.handles line {
+  stroke: var(--axis);
+  stroke-width: 2.6;
+}
+.dragReadout {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 15px;
+  border-radius: 12px;
+  background: #202932ef;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.dragReadout div div {
+  font:
+    12px Plex,
+    monospace;
+  margin: 3px 0;
+}
+.dragReadout.snapped {
+  background: #076853f5;
+}
