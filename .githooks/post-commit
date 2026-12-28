@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+[ "$(git branch --show-current)" = main ] || exit 0
+git remote get-url origin >/dev/null 2>&1 || { echo 'Local commit saved. No GitHub origin configured yet.'; exit 0; }
+git push -u origin main

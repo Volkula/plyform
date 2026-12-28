@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+[ "$(git branch --show-current)" = main ] || exit 0
+node scripts/check.mjs
