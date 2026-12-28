@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compute, preset, clipArt, rect, layout, artLines } from '../src/model.js'
+import { compute, preset, templateMarks, clipArt, rect, layout, artLines } from '../src/model.js'
 import { svg, dxf, readVector } from '../src/io.js'
 import { parseProject } from '../src/project.js'
 test('discard repeated vertices after micrometre rounding before clipping', () => {
@@ -48,4 +48,54 @@ test('rotated art and open DXF drawings roundtrip on a vertical panel', async ()
   assert.match(svg(sheet, 600, 400), /ENGRAVE/)
   const lines = await readVector(dxf(sheet, 600, 400), 'dxf', true)
   assert.ok(lines.length > q.engrave.length)
+})
+test('overlapping masks hide only part of a template and adapt to dimensions', () => {
+  const q = {
+    w: 100,
+    h: 50,
+    originalMarks: [
+      [
+        [0, 10],
+        [100, 10],
+      ],
+    ],
+    masks: [
+      [0.1, 0, 0.3, 0.5],
+      [0.2, 0, 0.5, 0.5],
+    ],
+  }
+  assert.deepEqual(
+    templateMarks(q)
+      .flat()
+      .map((p) => p[0])
+      .sort((a, b) => a - b),
+    [0, 10, 70, 100],
+  )
+  assert.deepEqual(
+    templateMarks({ ...q, w: 50 })
+      .flat()
+      .map((p) => p[0])
+      .sort((a, b) => a - b),
+    [0, 5, 35, 100],
+  )
+  const lines = artLines({
+    x: 15,
+    y: 15,
+    lines: [
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+    scaleX: 2,
+    scaleY: 0.5,
+    angle: 90,
+    size: 10,
+  })
+  assert.deepEqual(lines, [
+    [
+      [17.5, 5],
+      [12.5, 25],
+    ],
+  ])
 })

@@ -3,7 +3,7 @@ import { dungeonParts } from './dungeon.js'
 import { mountAxles, mountMagnets } from './axles.js'
 import C from 'clipper-lib'
 import { kitParts } from './kits.js'
-import { lettering } from './lettering.js'
+import { inkOf } from './glyphs.js'
 import { counterDefaults, counterParts } from './counter.js'
 
 // Millimetres in the editor. Integer micrometres inside Clipper.
@@ -354,7 +354,7 @@ function slots(q, p) {
 }
 // Artwork coordinates follow the front of the cutting sheet, including on vertical parts.
 export function artLines(layer) {
-  const source = layer.lines ?? lettering(layer.text, 0, 0, 6)
+  const source = layer.lines ?? inkOf(layer.text)
   if (!source.length) return []
   const { x, y, w, h } = bounds(source)
   const factor = layer.size / Math.max(w, h, 0.001),
@@ -363,15 +363,23 @@ export function artLines(layer) {
     s = factor * Math.sin(a)
   return source.map((g) =>
     g.map(([u, v]) => {
-      const dx = u - x - w / 2,
-        dy = v - y - h / 2
+      const dx = (u - x - w / 2) * (layer.scaleX ?? 1),
+        dy = (v - y - h / 2) * (layer.scaleY ?? 1)
       return [round(layer.x + dx * c - dy * s), round(layer.y + dy * c + dx * s)]
     }),
   )
 }
 export const flatten = (q, paths) =>
   q.axis === 1 ? paths : paths.map((g) => g.map(([x, y]) => [x, round(q.h - y)]).reverse())
-export function clipArt(paths, shape) {
+export function templateMarks(q, masks = q.masks) {
+  if (!masks?.length) return q.originalMarks
+  return clipArt(
+    q.originalMarks,
+    masks.map(([x, y, w, h]) => rect(x * q.w, y * q.h, w * q.w, h * q.h)),
+    true,
+  )
+}
+export function clipArt(paths, shape, subtract = false) {
   if (!paths.length || !shape.length) return []
   const c = new C.Clipper(),
     tree = new C.PolyTree()
@@ -382,7 +390,12 @@ export function clipArt(paths, shape) {
     .filter((g) => g.length > 1)
   if (!c.AddPaths(clean, C.PolyType.ptSubject, false)) return []
   c.AddPaths(shape.map(vec), C.PolyType.ptClip, true)
-  c.Execute(C.ClipType.ctIntersection, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero)
+  c.Execute(
+    subtract ? C.ClipType.ctDifference : C.ClipType.ctIntersection,
+    tree,
+    C.PolyFillType.pftNonZero,
+    C.PolyFillType.pftNonZero,
+  )
   return C.Clipper.OpenPathsFromPolyTree(tree).map(mm)
 }
 function finish(q, p) {
@@ -445,9 +458,9 @@ function finish(q, p) {
   if ((q.kitPart || (q.clipFace && !q.framed)) && q.engrave?.length)
     q.engrave = clipArt(q.engrave, flatten(q, q.paths))
   q.originalMarks = q.engrave || []
-  if (q.art?.length || q.hideMarks) {
+  if (q.art?.length || q.hideMarks || q.masks?.length) {
     const custom = clipArt((q.art || []).flatMap(artLines), flatten(q, q.paths))
-    q.engrave = [...(q.hideMarks ? [] : q.originalMarks), ...custom]
+    q.engrave = [...(q.hideMarks ? [] : templateMarks(q)), ...custom]
     if (q.art?.length && !custom.length) q.warnings.push('Гравировка вне материала')
   }
   if (!q.tool.length || q.tool.length !== q.paths.length)

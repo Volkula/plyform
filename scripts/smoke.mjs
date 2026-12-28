@@ -172,6 +172,8 @@ set('scale.1', 6)
 assert.equal(state().scales[1], 6)
 click('art')
 op('text')
+op('sign★')
+op('asText')
 const caption = $('.editLayer input')
 caption.value = 'Маг'
 caption.dispatchEvent(new window.Event('input', { bubbles: true }))

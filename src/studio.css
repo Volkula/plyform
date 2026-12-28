@@ -375,3 +375,15 @@
 .dialMap {
   user-select: none;
 }
+.symbolTray {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.symbolTray button {
+  font-size: 17px;
+  padding: 0;
+}
+.options .row[hidden] {
+  display: none;
+}
