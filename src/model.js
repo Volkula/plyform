@@ -251,6 +251,7 @@ export function snap(part, edge, t, id) {
   return panel(id, names[axis], axis, pos, dims[a], dims[b], { anchor: { parent: part.id, edge } })
 }
 function joint(a, b, p) {
+  if (a.managed || b.managed) return
   if (a.counter && b.counter) return
   if (a.kitPart && b.kitPart && (a.id === 'rail' || a.id.startsWith('foot')) && b.id.startsWith('piece'))
     return

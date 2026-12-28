@@ -27,7 +27,7 @@ export function initiative(current, open) {
     split(
       '<canvas></canvas>',
       `<select aria-label="Пресет трекера" class="rackPreset">${kits
-        .filter((k) => k.kind === 'rack')
+        .filter((k) => ['rack', 'tower', 'fold'].includes(k.kind))
         .map((k) => `<option value="${k.id}">${k.name}</option>`)
         .join('')}</select>
  <small>Перетаскивайте строки за номер или меняйте порядок стрелками. Имена попадут на гравировку. Смена набора загрузит его исходные настройки.</small>${pictureInput}<small class="warn"></small><div class="roster"></div>
@@ -68,8 +68,13 @@ export function initiative(current, open) {
       list.children[i].querySelector('input').value = a.name
     })
     for (const id of ['add', 'enemy']) find('[data-op=' + id + ']').disabled = draft.count >= 16
+    const kind = kits.find((k) => k.id === draft.kit).kind
     find('.sizes').textContent =
-      `${draft.count} мест · паз ${round(draft.unit * 0.46 + draft.fit)} × ${round(draft.t + draft.fit)} мм`
+      kind === 'tower'
+        ? draft.count + ' ярусов · имена слева, номера справа'
+        : kind === 'fold'
+          ? draft.count + ' флажков · ' + (draft.panels || 3) + ' створки'
+          : `${draft.count} мест · паз ${round(draft.unit * 0.46 + draft.fit)} × ${round(draft.t + draft.fit)} мм`
     paint()
   }
   let target

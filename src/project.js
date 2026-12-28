@@ -130,7 +130,30 @@ export function parseProject(text) {
     n(p.depth, 3, 50)
     const [lo, hi] = kitRange(k)
     n(p.unit, lo, hi)
-    if (k.kind === 'rack') {
+    if (k.kind === 'fold') {
+      if (p.panels !== undefined) {
+        n(p.panels, 2, 5)
+        check(Number.isInteger(p.panels))
+      }
+      for (const [name, min, max] of [
+        ['opening', 0, 145],
+        ['band', 32, 80],
+        ['screenHeight', 85, 275],
+        ['flexStep', 3, 7],
+      ])
+        if (p[name] !== undefined) n(p[name], min, max)
+      for (const name of ['flags', 'single'])
+        if (p[name] !== undefined) check(typeof p[name] === 'boolean')
+    }
+    if (k.kind === 'clock') {
+      if (p.hours !== undefined) check([12, 24].includes(p.hours))
+      if (p.hour !== undefined) {
+        n(p.hour, 0, (p.hours || 24) - 1)
+        check(Number.isInteger(p.hour))
+      }
+      if (p.bore !== undefined) n(p.bore, 2, 6)
+    }
+    if (['rack', 'tower', 'fold'].includes(k.kind)) {
       if (p.turn !== undefined) check(Number.isInteger(p.turn) && p.turn >= 0 && p.turn < p.count)
       if (p.team !== undefined) {
         check(

@@ -441,6 +441,9 @@ function properties() {
     const title =
       {
         screen: 'Ширина створки',
+        fold: 'Ширина створки',
+        tower: 'Длина таблички',
+        clock: 'Диаметр колеса',
         ring: 'Внутренний Ø',
         coin: 'Диаметр',
         socket: 'Гнездо Ø',
@@ -459,12 +462,26 @@ function properties() {
               round(Math.ceil(p.depth / p.t) * p.t) +
               ' мм</small>'
             : '') +
-          (k.kind === 'rack'
-            ? btn('initiative', ListOrdered, 'Состав и очередь', 'primary full')
-            : !['vault', 'socket'].includes(k.kind) || ['blade', 'pocket', 'wand'].includes(k.id)
-              ? field(k.kind === 'vault' ? 'Гнёзда' : 'Количество', 'count', p.count, 1, 16, 1, 'шт')
-              : '') +
-          (!['scenery', 'rack'].includes(k.kind)
+          (k.kind === 'fold'
+            ? toggle('Цельный лист', 'single', p.single ?? p.kit === 'folio') +
+              field('Створки', 'panels', p.panels ?? 3, 2, 5, 1, 'шт') +
+              field('Высота', 'screenHeight', p.screenHeight ?? 165, 85, 275, 1) +
+              field('Ширина гиба', 'band', p.band ?? 46, 32, 80, 1) +
+              field('Шаг прорезей', 'flexStep', p.flexStep ?? 3.6, 3, 7, 0.1) +
+              field('Сгиб', 'opening', p.opening ?? 54, 0, 145, 1, '°') +
+              toggle('Флажки инициативы', 'flags', p.flags !== false)
+            : '') +
+          (k.kind === 'clock'
+            ? toggle('12 часов', 'twelve', p.hours === 12) +
+              field('Ось', 'bore', p.bore ?? 3, 2, 6, 0.1) +
+              field('Позиция', 'hour', p.hour ?? 0, 0, (p.hours || 24) - 1, 1, '') +
+              '<small>Ноль соответствует верхней отметке. Тяните обод по горизонтали. Д — день, Н — ночь.</small>'
+            : isRack(p)
+              ? btn('initiative', ListOrdered, 'Состав и очередь', 'primary full')
+              : !['vault', 'socket'].includes(k.kind) || ['blade', 'pocket', 'wand'].includes(k.id)
+                ? field(k.kind === 'vault' ? 'Гнёзда' : 'Количество', 'count', p.count, 1, 16, 1, 'шт')
+                : '') +
+          (!['scenery', 'rack', 'tower'].includes(k.kind)
             ? `<label>Надпись<input data-key="caption" maxlength="100" value="${esc(p.caption)}"></label>`
             : '') +
           '<small>' +
@@ -661,7 +678,8 @@ function controls() {
            .join('')}${tool('step:1', Plus, 'Увеличить показание')}</div>`
        : ''
    }
-   ${model && !exploding && isRack(p) ? `<div class="float dialpad turnControl">${btn('advance:-1', null, '‹', '', 'Предыдущий ход')}<b>Ход ${(p.turn || 0) + 1} · ${esc(team(p)[p.turn || 0].name)}</b>${btn('advance:1', null, '›', '', 'Следующий ход')}</div>` : ''}
+   ${model && !exploding && p.kit === 'daywheel' ? `<div class="float dialpad turnControl">${btn('hour:-1', null, '‹', '', 'Назад')}<b>Час ${p.hour || p.hours || 24}</b>${btn('hour:1', null, '›', '', 'Вперёд')}</div>` : ''}
+   ${model && !exploding && isRack(p) && p.flags !== false ? `<div class="float dialpad turnControl">${btn('advance:-1', null, '‹', '', 'Предыдущий ход')}<b>Ход ${(p.turn || 0) + 1} · ${esc(team(p)[p.turn || 0].name)}</b>${btn('advance:1', null, '›', '', 'Следующий ход')}</div>` : ''}
    ${!model ? `<div class="float info">${shape ? (['path', 'outline'].includes(interaction) ? btn('finish', Check, 'Замкнуть · ' + draft.length, 'primary') : btn('editName', Pencil, esc(selected().name))) : btn('prev', null, '‹', '', 'Назад', !sheet) + 'Лист ' + (sheet + 1) + ' / ' + sheets.length + btn('next', null, '›', '', 'Вперёд', sheet + 1 >= sheets.length)}</div>` : ''}`
 }
 function status() {
@@ -702,7 +720,7 @@ function draw(fast = false) {
   const picked = preview?.part || selected()
   scene = render(
     canvas,
-    preview?.items || items,
+    drag?.pose || preview?.items || items,
     p,
     { ...view, moving: !!preview },
     picked?.id ?? (isRack(p) ? 'piece' + team(p)[p.turn || 0].id : null),
@@ -969,6 +987,9 @@ function templates() {
   const { pins, projects } = shelf()
   const types = [
     ['initiative', ListOrdered, 'Трекер инициативы', 'Участники, гербы и порядок хода'],
+    ['sample:spire', ListOrdered, 'Башня инициативы', 'Сменные имена и номера'],
+    ['sample:folio', UnfoldHorizontal, 'Ширма мастера', 'Гибкие петли и флажки'],
+    ['sample:daywheel', Dices, 'Колесо времени', 'Шкала на 12 или 24 часа'],
     ['counters', Dices, 'Счётчик', 'Редактор корпуса и шкал'],
     ['preset:tray', Grid2X2, 'Органайзер', 'Съёмные перегородки'],
     ['preset:box', Box, 'Шкатулка', 'Шесть панелей с шипами'],
@@ -1143,6 +1164,12 @@ function action(code) {
       break
     case 'initiative':
       initiative(p, openProject)
+      break
+    case 'hour':
+      change(() => {
+        const n = p.hours || 24
+        p.hour = ((p.hour || 0) + Number(arg) + n) % n
+      })
       break
     case 'advance':
       change(() => {
@@ -1444,7 +1471,10 @@ document.addEventListener('change', (e) => {
   const [scope, k] = key.split('.'),
     q = selected()
   change(() => {
-    if (key === 'diameter' && p.housing) {
+    if (key === 'twelve') {
+      p.hours = value ? 12 : 24
+      p.hour = (p.hour || 0) % p.hours
+    } else if (key === 'diameter' && p.housing) {
       for (const pt of p.placements) {
         pt[0] *= p.diameter / value
         pt[1] *= p.diameter / value
@@ -1578,6 +1608,12 @@ function startMove(e, axis = null) {
   const r = canvas.getBoundingClientRect()
   const id = axis !== null ? active : scene.pick(e.clientX - r.left, e.clientY - r.top)
   const part = parts.find((q) => q.id === id)
+  if (part && (part.pivot || part.fold || part.timewheel || part.journal)) {
+    drag.motion = part
+    drag.previousFrame = view.frame
+    drag.camera = scene
+    return
+  }
   if (!canMove(part)) return
   Object.assign(drag, {
     part,
@@ -1618,7 +1654,7 @@ function positionDrag(e) {
     })
 }
 function cancelMove() {
-  if (drag?.part) view.frame = drag.previousFrame
+  if (drag?.part || drag?.motion) view.frame = drag.previousFrame
   drag = null
   if (moveFrame) cancelAnimationFrame(moveFrame)
   moveFrame = null
@@ -1703,6 +1739,44 @@ for (const el of [canvas, flat]) {
       const pos = [drag.offset[0] + dx, drag.offset[1] + dy]
       if (mode === 'model') view.pan = pos
       else offset2 = pos
+    } else if (drag.motion) {
+      const q = drag.motion,
+        n = p.hours || 24
+      const value = q.timewheel
+        ? ((((p.hour || 0) + Math.round(dx / 14)) % n) + n) % n
+        : Math.round(
+            Math.min(
+              q.fold ? 145 : 180,
+              Math.max(
+                q.journal ? -180 : 0,
+                (q.fold?.angle ?? q.pivot?.angle ?? q.journal?.angle) + dx * 0.55,
+              ),
+            ),
+          )
+      drag.angle = value
+      if (!moveFrame)
+        moveFrame = requestAnimationFrame(() => {
+          moveFrame = null
+          if (!drag?.motion) return
+          const angle = drag.angle
+          view.frame = drag.previousFrame || drag.camera.bounds
+          const pose = parts.map((b) =>
+            q.fold && b.fold
+              ? { ...b, fold: { ...b.fold, angle } }
+              : q.pivot && b.pivot
+                ? { ...b, pivot: { ...b.pivot, angle } }
+                : b === q && q.timewheel
+                  ? { ...b, turn: (angle * 2 * Math.PI) / n }
+                  : b === q && q.journal
+                    ? { ...b, journal: { ...b.journal, angle } }
+                    : b,
+          )
+          drag.pose = prepare(pose, p)
+          draw(true)
+          $('#labels').innerHTML +=
+            `<div class="dragReadout"><b>${q.timewheel ? 'Час ' + (angle || n) : 'Угол ' + angle + '°'}</b></div>`
+        })
+      return
     } else if (drag.part) {
       positionDrag(e)
       return
@@ -1724,6 +1798,17 @@ for (const el of [canvas, flat]) {
     if (!drag || drag.id !== e.pointerId) return
     const old = drag
     drag = null
+    if (old.motion && old.moved) {
+      if (moveFrame) cancelAnimationFrame(moveFrame)
+      moveFrame = null
+      view.frame = old.previousFrame
+      change(() => {
+        if (old.motion.journal) p.axles[old.motion.journal.index].angle = old.angle
+        else p[old.motion.fold ? 'opening' : old.motion.timewheel ? 'hour' : 'angle'] = old.angle
+      })
+      ui()
+      return
+    }
     if (old.result) {
       if (moveFrame) cancelAnimationFrame(moveFrame)
       moveFrame = null
@@ -1738,7 +1823,8 @@ for (const el of [canvas, flat]) {
       const r = canvas.getBoundingClientRect()
       const hit = scene.pick(e.clientX - r.left, e.clientY - r.top)
       const wheel = parts.find((q) => q.id === hit)?.wheel
-      if (wheel !== undefined && !exploding) action('wheel:' + wheel)
+      if (hit === 'timewheel' && !exploding) action('hour:1')
+      else if (wheel !== undefined && !exploding) action('wheel:' + wheel)
       else select(hit || null)
     } else if (old.moved) {
       controls()
@@ -1782,6 +1868,8 @@ update()
 // These entry points stage a draft. Opening a link must never overwrite the saved assembly.
 const launch = new URLSearchParams(window.location.search).get('tool')
 if (launch === 'initiative' || launch === 'library') action(launch)
+if (['spire', 'folio', 'ribbon', 'daywheel', 'sentinel', 'oaktower'].includes(launch))
+  preview(example(launch, p.t), openProject)
 if (launch === 'dials' || ['alchemy', 'forecast', 'cipher'].includes(launch)) {
   if (p.type === 'counter' && launch === 'dials') action('dialEditor')
   else {

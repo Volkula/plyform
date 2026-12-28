@@ -69,6 +69,12 @@ for (const [id, name, type, w, d, h, cols, rows, handle = false] of [
   })
 examples.push(...scalesLibrary)
 const picks = [
+  'spire',
+  'folio',
+  'daywheel',
+  'ribbon',
+  'oaktower',
+  'sentinel',
   'alchemy',
   'forecast',
   'cipher',
@@ -108,6 +114,14 @@ export function example(id, t = 3) {
   const p = { ...preset(k.type), ...structuredClone(k.params), name: k.name, t }
   if (k.type === 'kit') {
     const { caption, count, unit } = recipe(id)
+    if (recipe(id).kind === 'fold')
+      p.team = ['Маг', 'Воин', 'Друид', 'Бард', 'Вор', 'Монах', 'Гоблин', 'Грифон', 'Страж']
+        .slice(0, count)
+        .map((name, id) => ({
+          id,
+          name,
+          icon: ['star', 'shield', 'gem', 'heart', 'night', 'orbit'][id % 6],
+        }))
     Object.assign(p, { kit: id, caption, count, unit, depth: 23, handle: false, cols: 0, rows: 0 })
   }
   if (id === 'mimic') {

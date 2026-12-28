@@ -1,3 +1,4 @@
+import { tower, clockKit, foldingScreen } from './master.js'
 import { fitLines } from './glyphs.js'
 import { talisman, medallionRim, skyline, figures, etchFigure } from './fantasy.js'
 import { lettering } from './lettering.js'
@@ -127,8 +128,36 @@ family(
     ['slime', 'Слизни', '', 4, 30],
   ],
 )
+family(
+  'tower',
+  'Мастер',
+  'Вклейте гребёнку между накладками. Приклейте стойку к ярусам основания. Слева вставьте имена, справа номера. Подгоните зазор по пробной табличке.',
+  [
+    ['spire', 'Инициатива · маяк', 'ПАЛАДИН МОНАХ ДРУИД БАРД МАГ ВОР РЫЦАРЬ ОРК ДРАКОН СТРАЖ', 10, 79],
+    ['oaktower', 'Инициатива · дуб', 'МАГ ВОЛК ЭЛЬФ ВОИН ДРУИД', 5, 76],
+    ['sentinel', 'Инициатива · стела', 'ТАНК ЛЕКАРЬ ЛУЧНИК ОГР', 4, 70],
+  ],
+)
+family(
+  'fold',
+  'Мастер',
+  'Пробуйте гиб на обрезке. Тяните створку по горизонтали. На проставки флажков добавьте тонкие прокладки, чтобы они скользили.',
+  [
+    ['folio', 'Ширма · цельный лист', 'СЕВЕР / ЗАМОК / МОРЕ', 6, 144],
+    ['ribbon', 'Ширма · сменные петли', 'ЛЕС / ЦИТАДЕЛЬ / ПУТЬ', 9, 165],
+  ],
+)
+family(
+  'clock',
+  'Мастер',
+  'Вставьте колесо между стойками на разъёмную ось. Сверху и снизу закрепите планки. Верхнее окно показывает час, нижнее — день или ночь.',
+  [['daywheel', 'Колесо времени', 'ДОЗОР', 1, 142]],
+)
 export const kitRange = (k) =>
   ({
+    tower: [55, 110],
+    fold: [115, 250],
+    clock: [132, 205],
     screen: [95, 260],
     vault: [16, 36],
     socket: [14, 50],
@@ -138,7 +167,7 @@ export const kitRange = (k) =>
     rack: [20, 48],
     pawn: [25, 72],
   })[k.kind]
-export const isRack = (p) => p.type === 'kit' && recipe(p.kit)?.kind === 'rack'
+export const isRack = (p) => p.type === 'kit' && ['rack', 'tower', 'fold'].includes(recipe(p.kit)?.kind)
 export const crests = {
   star: 'Звезда',
   shield: 'Щит',
@@ -227,7 +256,17 @@ export function kitParts(p, panel, rounded) {
     { kind } = recipe(id)
   const list = []
   const add = (key, title, axis, pos, w, h, opts = {}) =>
-    list.push(panel(key, title, axis, pos, w, h, { ...opts, kitPart: true }))
+    list.push(
+      panel(key, title, axis, pos, w, h, {
+        ...opts,
+        kitPart: true,
+        ...(['tower', 'fold', 'clock'].includes(kind) ? { mechanism: true, managed: true } : {}),
+      }),
+    )
+  if (kind === 'tower') tower(p, add, rounded, team, emblem)
+  if (kind === 'fold') foldingScreen(p, add, rounded, team, emblem)
+  if (kind === 'clock') clockKit(p, add, rounded)
+  if (['tower', 'fold', 'clock'].includes(kind)) return list
   const words = caption.trim().split(/\s+/).filter(Boolean)
   const label = (i) => words[i] ?? (words.length === 1 ? words[0] : String(i + 1))
   const circle = (x, y, r) => loop(polygon(x, y, r))

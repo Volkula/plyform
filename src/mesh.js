@@ -1,3 +1,4 @@
+import { foldPoint } from './master.js'
 import { ShapeUtils, Vector2, Vector3 } from 'three'
 import { basis, bendInfo, islands } from './model.js'
 import { rotatePoint } from './counter.js'
@@ -18,6 +19,7 @@ export function world(q, point, t) {
   out[u] += x
   out[v] += y
   out[n] += z
+  if (q.fold) [out[0], out[2]] = foldPoint(out[0], out[2], q.fold)
   if (q.pivot) {
     const a = (q.pivot.angle * Math.PI) / 180,
       c = Math.cos(a),
@@ -109,6 +111,13 @@ export function mesh(q, t) {
     const n = Math.ceil(q.bend.angle / 5)
     for (let i = 0; i <= n; i++) cuts.push(q.curve.start + (i * q.curve.length) / n)
   }
+  if (q.fold)
+    for (const [a, b] of q.fold.zones) {
+      for (let i = 0; i <= 12; i++) {
+        const x = a - q.pos[0] + ((b - a) * i) / 12
+        if (x > 0 && x < q.w) cuts.push(x)
+      }
+    }
   const fan = (poly, side) => {
     for (let i = 2; i < poly.length; i++) {
       const local = [poly[0], poly[i - 1], poly[i]]
