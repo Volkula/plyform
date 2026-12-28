@@ -1,3 +1,4 @@
+import { configureMotion } from './motion.js'
 import { dungeonParts } from './dungeon.js'
 import { mountAxles, mountMagnets } from './axles.js'
 import C from 'clipper-lib'
@@ -473,6 +474,7 @@ export function compute(p) {
   const parts = partsOf(p)
   mountAxles(parts, p, basis)
   mountMagnets(parts, p, basis)
+  configureMotion(parts, p)
   const loose = parts.filter((q) => !q.managed)
   loose.forEach((a, i) => loose.slice(i + 1).forEach((b) => joint(a, b, p)))
   for (const q of parts) finish(q, p)

@@ -1,3 +1,4 @@
+import { hingeLine } from './motion.js'
 // A journal rotates about the panel normal. Its optional stationary mate
 // receives a coaxial clearance hole in the same flat coordinate system.
 export const canPivot = (q) =>
@@ -95,6 +96,14 @@ export function rods(parts, p, basis) {
   }
   for (const q of parts) {
     if (q.hidden) continue
+    if (q.swing?.pin) {
+      const { alongY, axis, z } = hingeLine(q, p.t),
+        [u, v, n] = basis[q.axis],
+        point = q.pos.slice()
+      point[alongY ? u : v] += axis
+      point[n] += z
+      add({ id: q.id, axis: alongY ? v : u }, point, q.swing.pin, alongY ? q.h : q.w)
+    }
     if (q.journal) add(q, q.journal.loc, q.journal.diameter, q.journal.length)
     if (q.timewheel) add(q, [0, q.pos[1] + q.h / 2, -1.5 * p.t - 1.3], p.bore ?? 3, 3 * p.t + 2.6)
     if (q.wheel !== undefined)

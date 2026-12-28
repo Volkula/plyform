@@ -141,7 +141,7 @@ function drawMarkings(ctx, items, env, project, scale, ratio) {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   items.forEach(({ q, shift }, i) => {
-    if (!q.engrave || (!q.fold && !q.pivot && !q.bend && env.eye[q.axis] <= 0)) return
+    if (!q.engrave || (!q.swing && !q.fold && !q.pivot && !q.bend && env.eye[q.axis] <= 0)) return
     ctx.lineWidth = Math.max(0.8 * ratio, (q.wheel !== undefined ? 0.48 : 0.26) * scale)
     ctx.beginPath()
     for (const line of q.engrave) {

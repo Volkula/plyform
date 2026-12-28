@@ -1,3 +1,4 @@
+import { edges } from './motion.js'
 import { validateBoard } from './board.js'
 import { validOutline } from './housing.js'
 import { shapedSize } from './sculpt.js'
@@ -58,8 +59,19 @@ export function parseProject(text) {
           'anchor',
           'art',
           'hideMarks',
+          'swing',
         ].includes(k),
       )
+    if (q.swing !== undefined && q.swing !== false) {
+      const a = q.swing
+      check(!extra && edges.includes(a?.edge))
+      n(a.low, -180, 180)
+      n(a.high, a.low, 180)
+      n(a.angle, a.low, a.high)
+      n(a.inset, -5000, 5000)
+      n(a.offset, -500, 500)
+      n(a.pin, 0, 30)
+    }
     if ('hideMarks' in q) check(typeof q.hideMarks === 'boolean')
     if ('art' in q) {
       check(Array.isArray(q.art) && q.art.length <= 60)
@@ -232,7 +244,7 @@ export function parseProject(text) {
     check(typeof p.grip === 'boolean' && typeof p.caption === 'string' && p.caption.length <= 20)
     for (const [id, change] of Object.entries(p.changes)) {
       if (['face', 'rear'].includes(id) || /^wheel\d+$/.test(id))
-        check(Object.keys(change).every((key) => ['hidden', 'art', 'hideMarks'].includes(key)))
+        check(Object.keys(change).every((key) => ['hidden', 'art', 'hideMarks', 'swing'].includes(key)))
     }
   }
   if (p.type === 'hinge') {
@@ -290,6 +302,7 @@ export function parseProject(text) {
     id(key)
     inspect(q, false)
   }
-  if (p.axles?.length || p.magnetPairs?.length) compute(p)
+  if (p.axles?.length || p.magnetPairs?.length || Object.values(p.changes).some((q) => q.swing))
+    compute(p)
   return p
 }

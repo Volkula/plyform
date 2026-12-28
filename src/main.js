@@ -1,3 +1,5 @@
+import { canSwing, dragAngle, poseParts } from './motion.js'
+import { edgeEditor } from './edge-editor.js'
 import { exportPack } from './export-pack.js'
 import { dungeonEditor } from './board-editor.js'
 import { rooms } from './rooms.js'
@@ -656,6 +658,26 @@ function properties() {
             ? '<small>Потяните деталь влево или вправо · ' + q.journal.angle + '°</small>'
             : ''),
       ) + html
+  if (mode === 'model' && (canSwing(q) || (!q && parts.some(canSwing)))) {
+    const current = q || parts.find((x) => x.swing)
+    html =
+      block(
+        'Движение',
+        btn(
+          'swings',
+          Axis3d,
+          current?.swing ? 'Оси и открывание' : 'Добавить ось открытия',
+          'bordered full',
+        ) +
+          (current?.swing
+            ? `<small>${esc(current.name)} · ${current.swing.angle}°<br>Потяните за деталь в 3D.</small>` +
+              seg([
+                ['swingShut:' + current.id, 'Закрыть', current.swing.angle === 0],
+                ['swingOpen:' + current.id, 'Открыть', current.swing.angle !== 0],
+              ])
+            : ''),
+      ) + html
+  }
   if (mode !== 'sheet' && (q || parts.length))
     html =
       block(
@@ -698,6 +720,7 @@ function controls() {
        ? (p.type === 'counter'
            ? tool('assembly', BookOpen, 'Схема сборки')
            : tool('magnet', Magnet, 'Привязка к краям и центрам · Alt отключает', magnetic)) +
+         (parts.some(canSwing) ? tool('swings', Axis3d, 'Оси и открывание') : '') +
          tool('dims', Ruler, 'Размеры', view.dimensions) +
          tool('explode', UnfoldHorizontal, 'Разнести детали', exploding) +
          tool('rotate', RotateCw, 'Повернуть на 90°') +
@@ -744,7 +767,7 @@ function status() {
     len = parts.reduce((s, q) => s + q.len, 0)
   $('footer').innerHTML =
     `<span class="row">${icon(Layers)} Деталей · ${parts.length}</span>${sep}<span>Вырезов · ${cnt}</span><span class="optional">Рез · ${(len / 1000).toFixed(2)} м</span>
-   ${space}<span class="desktop mute">${mode === 'model' ? (p.type === 'counter' ? 'Нажмите на обод или знак, чтобы повернуть диск' : parts.some((q) => q.journal || q.fold || q.timewheel || q.pivot) ? 'Тяните подвижную деталь по горизонтали · Фон — вращение камеры' : 'Тяните деталь · Фон — вращение · Alt — без привязки') : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
+   ${space}<span class="desktop mute">${mode === 'model' ? (p.type === 'counter' ? 'Нажмите на обод или знак, чтобы повернуть диск' : parts.some((q) => q.swing || q.journal || q.fold || q.timewheel || q.pivot) ? 'Тяните подвижную деталь по горизонтали · Фон — вращение камеры' : 'Тяните деталь · Фон — вращение · Alt — без привязки') : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
    ${btn('check', warnings.length || layoutError ? TriangleAlert : ShieldCheck, warnings.length || layoutError ? 'Проверить · ' + (warnings.length + Number(!!layoutError)) : 'Проверка пройдена', warnings.length || layoutError ? 'warn' : 'good')}`
 }
 function ui() {
@@ -1117,6 +1140,40 @@ function action(code) {
     q = selected()
   if (dialog.open) dialog.close()
   switch (a) {
+    case 'swings':
+      edgeEditor(
+        p,
+        parts,
+        q,
+        (id, swing) =>
+          change(() => {
+            active = id
+            override(id).swing = swing
+            override(id).hidden = false
+          }),
+        (target) => {
+          select(target.id, 'model')
+          action('pivot')
+        },
+      )
+      break
+    case 'swingOpen':
+    case 'swingShut': {
+      const s = parts.find((x) => x.id === arg).swing
+      change(() => {
+        override(arg).swing = {
+          ...s,
+          angle:
+            a === 'swingOpen'
+              ? Math.abs(s.low) > s.high
+                ? s.low
+                : s.high
+              : Math.max(s.low, Math.min(0, s.high)),
+        }
+        override(arg).hidden = false
+      })
+      break
+    }
     case 'socket': {
       const i = Number(arg),
         owner = i < 0 ? q : parts.find((o) => o.id === p.magnetPairs[i].part)
@@ -1135,6 +1192,7 @@ function action(code) {
     case 'pivot':
       pivotEditor(p, q, parts, (axles) =>
         change(() => {
+          if (axles.some((axis) => axis.part === q.id)) override(q.id).swing = false
           p.axles = axles
         }),
       )
@@ -1719,14 +1777,14 @@ function moveCut(c, dx, dy) {
     : { ...c, x: x(c.x), y: y(c.y) }
 }
 function canMove(q) {
-  return q && !q.pivot && !q.journal && !q.counter && !q.mechanism
+  return q && !q.swing && !q.pivot && !q.journal && !q.counter && !q.mechanism
 }
 function startMove(e, axis = null) {
   if (!scene || exploding || drag.pan) return
   const r = canvas.getBoundingClientRect()
   const id = axis !== null ? active : scene.pick(e.clientX - r.left, e.clientY - r.top)
   const part = parts.find((q) => q.id === id)
-  if (part && (part.pivot || part.fold || part.timewheel || part.journal)) {
+  if (part && (part.swing || part.pivot || part.fold || part.timewheel || part.journal)) {
     drag.motion = part
     drag.previousFrame = view.frame
     drag.camera = scene
@@ -1858,38 +1916,15 @@ for (const el of [canvas, flat]) {
       if (mode === 'model') view.pan = pos
       else offset2 = pos
     } else if (drag.motion) {
-      const q = drag.motion,
-        n = p.hours || 24
-      const value = q.timewheel
-        ? ((((p.hour || 0) + Math.round(dx / 14)) % n) + n) % n
-        : Math.round(
-            Math.min(
-              q.fold ? 145 : 180,
-              Math.max(
-                q.journal ? -180 : 0,
-                (q.fold?.angle ?? q.pivot?.angle ?? q.journal?.angle) + dx * 0.55,
-              ),
-            ),
-          )
-      drag.angle = value
+      const q = drag.motion
+      drag.angle = dragAngle(q, dx, dy, p)
       if (!moveFrame)
         moveFrame = requestAnimationFrame(() => {
           moveFrame = null
           if (!drag?.motion) return
           const angle = drag.angle
           view.frame = drag.previousFrame || drag.camera.bounds
-          const pose = parts.map((b) =>
-            q.fold && b.fold
-              ? { ...b, fold: { ...b.fold, angle } }
-              : q.pivot && b.pivot
-                ? { ...b, pivot: { ...b.pivot, angle } }
-                : b === q && q.timewheel
-                  ? { ...b, turn: (angle * 2 * Math.PI) / n }
-                  : b === q && q.journal
-                    ? { ...b, journal: { ...b.journal, angle } }
-                    : b,
-          )
-          drag.pose = prepare(pose, p)
+          drag.pose = prepare(poseParts(parts, q, angle, p), p)
           draw(true)
           $('#labels').innerHTML +=
             `<div class="dragReadout"><b>${q.timewheel ? 'Час ' + (angle || n) : 'Угол ' + angle + '°'}</b></div>`
@@ -1921,7 +1956,10 @@ for (const el of [canvas, flat]) {
       moveFrame = null
       view.frame = old.previousFrame
       change(() => {
-        if (old.motion.journal) p.axles[old.motion.journal.index].angle = old.angle
+        if (old.motion.swing) {
+          override(old.motion.id).swing = { ...old.motion.swing, angle: old.angle }
+          active = old.motion.id
+        } else if (old.motion.journal) p.axles[old.motion.journal.index].angle = old.angle
         else p[old.motion.fold ? 'opening' : old.motion.timewheel ? 'hour' : 'angle'] = old.angle
       })
       ui()
@@ -1941,8 +1979,7 @@ for (const el of [canvas, flat]) {
       const r = canvas.getBoundingClientRect()
       const hit = scene.pick(e.clientX - r.left, e.clientY - r.top)
       const wheel = parts.find((q) => q.id === hit)?.wheel
-      if (parts.find((q) => q.id === hit)?.gate && !exploding) action('eye:' + hit)
-      else if (hit === 'timewheel' && !exploding) action('hour:1')
+      if (hit === 'timewheel' && !exploding) action('hour:1')
       else if (wheel !== undefined && !exploding) action('wheel:' + wheel)
       else select(hit || null)
     } else if (old.moved) {

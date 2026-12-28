@@ -1,3 +1,4 @@
+import { hingeLine } from './motion.js'
 import { foldPoint } from './master.js'
 import { ShapeUtils, Vector2, Vector3 } from 'three'
 import { basis, bendInfo, islands } from './model.js'
@@ -17,6 +18,12 @@ export function world(q, point, t) {
     const r = radius - z + t / 2
     z = radius + t / 2 - Math.cos(a) * r + (x - s) * Math.sin(a)
     x = start + Math.sin(a) * r + (x - s) * Math.cos(a)
+  }
+  if (q.swing?.angle) {
+    const h = hingeLine(q, t)
+    const angle = (h.sign * q.swing.angle * Math.PI) / 180
+    if (h.alongY) [x, z] = rotatePoint([x, z], h.axis, h.z, angle)
+    else [y, z] = rotatePoint([y, z], h.axis, h.z, angle)
   }
   out[u] += x
   out[v] += y
