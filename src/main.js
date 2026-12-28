@@ -1,3 +1,6 @@
+import { dungeonEditor } from './board-editor.js'
+import { rooms } from './rooms.js'
+import { countMagnets, connections } from './board.js'
 import { canPivot } from './axles.js'
 import { pivotEditor } from './pivot-editor.js'
 import { fav } from './gallery.js'
@@ -232,6 +235,8 @@ function history(from, to) {
   persist()
 }
 function initialView() {
+  if (p.type === 'dungeon')
+    return { ...viewDefault(), az: 0.38, el: 0.93, dimensions: false, zoom: 1.15 }
   if (p.type === 'kit') return { ...viewDefault(), ...camera(partsOf(p)) }
   return p.type === 'counter' ? { ...viewDefault(), az: 0.07, el: 1.24 } : viewDefault()
 }
@@ -296,6 +301,7 @@ function pieceIcon(q) {
 function sidebar() {
   tree.innerHTML = `<div class="block">
   ${head('<div class="row">Детали <span class="count">' + parts.length + '</span></div>', btn('tree', X, '', 'mobile tree', 'Закрыть'))}
+  ${btn('dungeon', Grid2X2, 'Подземелье', 'full bordered createCounter')}
   ${btn('initiative', ListOrdered, 'Трекер инициативы', 'full bordered createCounter')}
   ${btn('counters', Dices, 'Счётчик', 'full bordered createCounter')}
   <div><div class="item root ${active ? '' : 'active'}">${btn('root', Box, 'Вся сборка', 'pick')}</div>
@@ -437,6 +443,27 @@ function properties() {
   } else if (p.type === 'counter' && (!q || q.counter)) {
     if (q) html += block('', head(esc(q.name)) + btn('root', Box, 'Вся сборка', 'bordered full'))
     html += counterSettings()
+  } else if (p.type === 'dungeon' && (!q || q.module)) {
+    const b = p.board
+    const gates = parts.filter((q) => q.gate)
+    html +=
+      block(
+        'Модульное поле',
+        (q ? head(esc(q.name), btn('root', Box, 'К полю', 'bordered')) : '') +
+          btn('dungeon', Grid2X2, 'Редактировать поле', 'primary full') +
+          `<small>Модуль ${2 * b.cell} × ${2 * b.cell} мм · ${b.tiles.length} шт.<br>Уровней · ${1 + Math.max(...b.tiles.map((c) => c.l))} · стыков · ${connections(b)}<br>${b.magnets ? 'Магниты · ' + countMagnets(b) + ' шт. для всех граней, блок ' + b.block + ' × ' + (p.t >= 3 ? 3 : 2) + ' × ' + b.depth + ' мм. Наружный полюс указан на среднем слое.' : 'Без магнитов'}</small>` +
+          (gates.length
+            ? btn(
+                'doors',
+                UnfoldHorizontal,
+                gates.some((q) => !q.hidden) ? 'Снять двери в 3D' : 'Вернуть двери в 3D',
+                'full bordered',
+              )
+            : '') +
+          btn('assembly', BookOpen, 'Схема сборки · PDF', 'full bordered'),
+      ) +
+      globalFields() +
+      quality()
   } else if (!q && p.type === 'kit') {
     const k = recipe(p.kit),
       [min, max] = kitRange(k)
@@ -998,6 +1025,7 @@ function projectList(home = false) {
 function templates() {
   const { pins, projects } = shelf()
   const types = [
+    ['dungeon', Grid2X2, 'Подземелье', 'Плитки, стены, двери и лестницы'],
     ['initiative', ListOrdered, 'Трекер инициативы', 'Участники, гербы и порядок хода'],
     ['sample:spire', ListOrdered, 'Башня инициативы', 'Сменные имена и номера'],
     ['sample:folio', UnfoldHorizontal, 'Ширма мастера', 'Гибкие петли и флажки'],
@@ -1181,6 +1209,17 @@ function action(code) {
           '<small>Геометрическая оценка ширины материала. Нагрузка, направление волокон, дефекты фанеры и прочность соединений не моделируются.</small>',
       )
       break
+    case 'dungeon':
+      dungeonEditor(p, openProject)
+      break
+    case 'doors': {
+      const gates = parts.filter((q) => q.gate),
+        hide = gates.some((q) => !q.hidden)
+      change(() => {
+        for (const g of gates) override(g.id).hidden = hide
+      })
+      break
+    }
     case 'initiative':
       initiative(p, openProject)
       break
@@ -1843,7 +1882,8 @@ for (const el of [canvas, flat]) {
       const r = canvas.getBoundingClientRect()
       const hit = scene.pick(e.clientX - r.left, e.clientY - r.top)
       const wheel = parts.find((q) => q.id === hit)?.wheel
-      if (hit === 'timewheel' && !exploding) action('hour:1')
+      if (parts.find((q) => q.id === hit)?.gate && !exploding) action('eye:' + hit)
+      else if (hit === 'timewheel' && !exploding) action('hour:1')
       else if (wheel !== undefined && !exploding) action('wheel:' + wheel)
       else select(hit || null)
     } else if (old.moved) {
@@ -1887,7 +1927,8 @@ new ResizeObserver(() => draw()).observe($('#workspace'))
 update()
 // These entry points stage a draft. Opening a link must never overwrite the saved assembly.
 const launch = new URLSearchParams(window.location.search).get('tool')
-if (launch === 'initiative' || launch === 'library') action(launch)
+if (rooms.some((r) => r.id === launch)) dungeonEditor(p, openProject, launch)
+if (launch === 'initiative' || launch === 'dungeon' || launch === 'library') action(launch)
 if (['spire', 'folio', 'ribbon', 'daywheel', 'sentinel', 'oaktower'].includes(launch))
   preview(example(launch, p.t), openProject)
 if (launch === 'dials' || ['alchemy', 'forecast', 'cipher'].includes(launch)) {

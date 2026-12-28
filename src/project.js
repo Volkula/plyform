@@ -1,3 +1,4 @@
+import { validateBoard } from './board.js'
 import { validOutline } from './housing.js'
 import { shapedSize } from './sculpt.js'
 import { counts, validLabel } from './glyphs.js'
@@ -119,8 +120,9 @@ export function parseProject(text) {
   }
   check(
     p.version === 1 &&
-      ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge', 'counter', 'kit'].includes(p.type),
+      ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge', 'counter', 'kit', 'dungeon'].includes(p.type),
   )
+  if (p.type === 'dungeon') validateBoard(p.board, p.t)
   if (p.type === 'kit') {
     const k = recipe(p.kit)
     check(k)

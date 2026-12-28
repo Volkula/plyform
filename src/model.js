@@ -1,3 +1,4 @@
+import { dungeonParts } from './dungeon.js'
 import { mountAxles } from './axles.js'
 import C from 'clipper-lib'
 import { kitParts } from './kits.js'
@@ -161,7 +162,8 @@ export function partsOf(p) {
   const { w, h, d, t } = p,
     list = []
   const add = (...args) => list.push(panel(...args))
-  if (p.type === 'kit') list.push(...kitParts(p, panel, rounded))
+  if (p.type === 'dungeon') list.push(...dungeonParts(p, panel))
+  else if (p.type === 'kit') list.push(...kitParts(p, panel, rounded))
   else if (p.type === 'counter') {
     list.push(...counterParts(p, panel, rounded))
   } else if (p.type === 'hinge') {
@@ -467,7 +469,8 @@ export function panelRisks(p) {
 export function compute(p) {
   const parts = partsOf(p)
   mountAxles(parts, p, basis)
-  parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => joint(a, b, p)))
+  const loose = parts.filter((q) => !q.managed)
+  loose.forEach((a, i) => loose.slice(i + 1).forEach((b) => joint(a, b, p)))
   for (const q of parts) finish(q, p)
   return parts
 }

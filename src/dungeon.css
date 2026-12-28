@@ -1,0 +1,99 @@
+#studio .mapEditor {
+  height: min(710px, 74dvh);
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.mapEditor .preview {
+  background:
+    radial-gradient(#cbd2d7 0.75px, transparent 0.85px) 0 0/15px 15px,
+    #f5f6f7;
+}
+.mapPaper {
+  cursor: crosshair;
+  user-select: none;
+}
+.mapTools,
+.mapHint {
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  background: white;
+  box-shadow: 0 2px 9px #15283619;
+  padding: 5px;
+  border-radius: 10px;
+}
+.mapTools {
+  top: 9px;
+}
+.mapHint {
+  bottom: 9px;
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: 650;
+  max-width: 96%;
+  padding: 8px 14px;
+  color: #244748;
+}
+.mapHint.invalid {
+  color: #a33c0f;
+  background: #fff6ea;
+}
+.mapEditor .options {
+  gap: 10px;
+}
+.mapEditor .options > * {
+  flex-shrink: 0;
+}
+.mapEditor .palette {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+.mapEditor .palette button {
+  justify-content: flex-start;
+  padding: 7px;
+}
+.mapEditor .palette i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.mapEditor .magnetConfig:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+.mapEditor .options input[type='checkbox'] {
+  margin-right: auto;
+}
+.mapEditor button.active {
+  border-color: #e66b2a;
+  background: #fff0e7;
+  color: #a43c10;
+}
+.mapEditor .mapTools button {
+  padding: 5px 9px;
+  min-height: 28px;
+}
+.mapEditor + .studioFoot .bill {
+  margin-right: auto;
+}
+@media (max-width: 750px) {
+  #studio .mapEditor {
+    height: auto;
+    grid-template-columns: 1fr;
+    grid-template-rows: 41dvh auto;
+  }
+  #studio .mapEditor .options {
+    max-height: 30dvh;
+  }
+  .mapHint {
+    font-size: 10px;
+    bottom: 3px;
+    padding: 4px;
+  }
+  .mapTools {
+    top: 2px;
+  }
+  .mapEditor + .studioFoot .bill {
+    display: none;
+  }
+}

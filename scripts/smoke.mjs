@@ -290,6 +290,48 @@ click('templates')
 click('sample:daywheel')
 click('hour:1')
 assert.equal(state().hour, 1)
+click('dungeon')
+op('empty')
+let grid = $('.mapPaper')
+grid.setPointerCapture = () => {}
+$('.baseMap').getScreenCTM = () => ({ inverse: () => null })
+const tap = (x, z, x2, z2) => {
+  const e = { button: 0, pointerId: 77, clientX: x, clientY: z }
+  grid.onpointerdown(e)
+  if (x2 !== undefined) {
+    e.clientX = x2
+    e.clientY = z2
+    grid.onpointermove(e)
+  }
+  grid.onpointerup(e)
+}
+tap(4.5, 6.5, 6.5, 6.5)
+op('brush-d')
+tap(4.5, 6.98)
+op('iso')
+assert.ok($('.baseMap').getAttribute('transform').startsWith('matrix'))
+op('rot-1')
+tap(5.5, 6.5)
+op('whole')
+op('undo')
+op('redo')
+op('ply-4')
+op('apply')
+assert.equal(state().board.tiles.length, 4)
+assert.equal(state().board.tiles[0].sides[2], 'd')
+assert.equal(state().type, 'dungeon')
+assert.equal(state().t, 4)
+click('doors')
+assert.equal(state().changes['map-0-4-6-gate2'].hidden, true)
+click('dungeon')
+grid = $('.mapPaper')
+grid.setPointerCapture = () => {}
+$('.baseMap').getScreenCTM = () => ({ inverse: () => null })
+op('brush-move')
+tap(4.5, 6.5, 4.5, 7.5)
+op('apply')
+assert.ok(state().board.tiles.some((c) => c.z === 7))
+
 click('help')
 click('license')
 assert.match(dialog.textContent, /Manrope Project Authors/)
