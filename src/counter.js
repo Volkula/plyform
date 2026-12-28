@@ -196,6 +196,7 @@ function heraldry(p, g, rounded) {
   const { k, centers, windows, title } = g
   const lines = lettering(p.caption, title[0], title[1], 3.65 * k, title[2])
   for (const [i, [x, y]] of centers.entries()) {
+    const k = g.factors[i]
     const [u, v, w, h] = windows[i]
     lines.push(closed(rounded(u - w / 2 - k, v - h / 2 - k, w + 2 * k, h + 2 * k, 2 * k)))
     if (p.glyphs?.[i]?.badge) {
@@ -231,7 +232,7 @@ function heraldry(p, g, rounded) {
       if (j % 2 === 0) lines.push(arc(...polar(x, y, 21.6 * k, angle), 0.45 * k, 0.45 * k))
     }
   }
-  if (p.design !== 'plain') {
+  if (!p.housing && p.design !== 'plain') {
     const cx = g.w / 2,
       cy = g.h / 2
     const central = Math.min(...centers.map(([x, y]) => Math.hypot(x - cx, y - cy) / k)) - 26
@@ -319,9 +320,9 @@ function decoration(p, geo, rounded) {
   paths.push(...title)
   return paths
 }
-export function counterParts(p, panel, rounded) {
+export function counterParts(p, panel, rounded, platesOnly = false) {
   const geo = counterSize(p)
-  const { w, h, r, k, centers, windows, pair } = geo
+  const { w, h, k, centers, windows, pair } = geo
   const hole = ([x, y], d) => ({ kind: 'circle', x, y, w: d, h: d, auto: true })
   const bores = centers.map((pt) => hole(pt, p.axle + 0.15))
   const apertures = windows.map(([x, y, a, b]) => ({
@@ -339,7 +340,8 @@ export function counterParts(p, panel, rounded) {
     counter: true,
     outline: [geo.outline || shell(p, geo, rounded)],
     cuts: [...bores, ...apertures],
-    engrave: decoration(p, geo, rounded),
+    engrave: platesOnly ? [] : decoration(p, geo, rounded),
+    clipFace: !!p.housing || !!p.glyphs,
     framed: !!geo.slots && p.design !== 'plain',
   })
   const back = panel('rear', 'Задняя панель', 1, [0, 0, 0], w, h, {
@@ -348,18 +350,21 @@ export function counterParts(p, panel, rounded) {
     cuts: geo.slots
       ? [
           ...bores,
-          ...centers.map(([x, y]) => ({
+          ...centers.map(([x, y], i) => ({
             kind: 'slot',
             x,
-            y: y + 14.5 * k,
-            w: 21 * k,
-            h: 11 * k,
+            y: y + 14.5 * geo.factors[i],
+            w: 21 * geo.factors[i],
+            h: 11 * geo.factors[i],
             auto: true,
           })),
         ]
       : bores,
   })
+  if (platesOnly) return [face, back]
   const disks = centers.map(([x, y], i) => {
+    const k = geo.factors?.[i] ?? geo.k,
+      r = 25 * k
     const index = p.digits - i - 1
     const value = readings(p)[i],
       base = scales(p)[i]
@@ -368,7 +373,10 @@ export function counterParts(p, panel, rounded) {
       : pair
         ? [r + (i ? -1 : 1) * 19 * k, r]
         : [r, r - 19 * k]
-    const paths = [arc(r, r, 4.5 * k, 4.5 * k), arc(r, r, 11.6 * k, 11.6 * k)]
+    const paths = [
+      arc(r, r, 4.5 * k, 4.5 * k),
+      arc(r, r, (p.autoSize || p.glyphs ? 10 : 11.6) * k, (p.autoSize || p.glyphs ? 10 : 11.6) * k),
+    ]
     if (geo.slots) paths.push(...lettering(String(i + 1), r, r + 8 * k, 3.8 * k))
     for (let num = 0; num < base; num++) {
       const a = (tau * num) / base

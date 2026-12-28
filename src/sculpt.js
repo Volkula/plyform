@@ -1,3 +1,4 @@
+import { fitDiscs } from './housing.js'
 import { aperture } from './glyphs.js'
 import C from 'clipper-lib'
 
@@ -242,14 +243,15 @@ function silhouette(style, slots) {
 }
 export function shapedSize(p) {
   const slots = placements(p),
-    shape = silhouette(p.shell, slots),
-    k = p.diameter / 50
+    k = p.diameter / 50,
+    shape = p.housing ? p.housing.map(([x, y]) => [x / k, y / k]) : silhouette(p.shell, slots)
   const [x0, y0, x1, y1] = box(shape)
   const map = ([x, y]) => [(x - x0) * k, (y - y0) * k]
   const centers = slots.map(map)
+  const fit = fitDiscs(centers, shape.map(map), p.diameter, p.autoSize, !!p.housing)
   const windows = slots.map(([x, y, a, d], i) => [
-    ...map(around(x, y, d, a)),
-    ...(p.glyphs || p.autoSize ? aperture(p, i, d) : [7.5, 8]).map((v) => v * k),
+    ...map(around(x, y, (d * fit.factors[i]) / k, a)),
+    ...(p.glyphs || p.autoSize ? aperture(p, i, d) : [7.5, 8]).map((v) => v * fit.factors[i]),
   ])
   const low = centers.reduce((a, b) => (a[1] > b[1] ? a : b))
   const title =
@@ -263,6 +265,7 @@ export function shapedSize(p) {
     k,
     centers,
     windows,
+    ...fit,
     pair: false,
     slots,
     outline: shape.map(map),

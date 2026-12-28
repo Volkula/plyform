@@ -1,3 +1,5 @@
+import { validOutline } from './housing.js'
+import { shapedSize } from './sculpt.js'
 import { counts, validLabel } from './glyphs.js'
 import { recipe, kitRange, crests } from './kits.js'
 import { arrangements, shells, collision } from './sculpt.js'
@@ -176,6 +178,8 @@ export function parseProject(text) {
     if (p.arrangement !== undefined)
       check(typeof p.arrangement === 'string' && Object.hasOwn(arrangements, p.arrangement))
     if (p.bands !== undefined) check([2, 3, 4].includes(p.bands))
+    if (p.autoSize !== undefined) check(typeof p.autoSize === 'boolean')
+    if (p.housing !== undefined) check(p.arrangement === 'custom' && validOutline(p.housing))
     if (p.arrangement === 'custom') {
       check(Array.isArray(p.placements) && p.placements.length === p.digits)
       for (const pt of p.placements) {
@@ -185,7 +189,11 @@ export function parseProject(text) {
         n(pt[2], -7, 7)
         n(pt[3], 16, 18.5)
       }
-      check(!collision(p.placements))
+      if (!p.autoSize && !p.housing) check(!collision(p.placements))
+    }
+    if (p.housing || p.autoSize) {
+      const error = shapedSize(p).issues[0]
+      if (error) throw Error(error + ' · измените расстановку или размер корпуса.')
     }
     check(typeof p.grip === 'boolean' && typeof p.caption === 'string' && p.caption.length <= 20)
     for (const [id, change] of Object.entries(p.changes)) {

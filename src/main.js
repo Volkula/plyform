@@ -1,3 +1,4 @@
+import { arrangeInside } from './housing.js'
 import { symbolEditor } from './symbol-editor.js'
 import { adaptLabels, token, tokenName, fitLines } from './glyphs.js'
 import './style.css'
@@ -346,17 +347,19 @@ function counterSettings() {
   return (
     block(
       'Счётчик',
-      btn('dialEditor', Grid2X2, 'Диски и окошки', 'full primary') +
+      btn('dialEditor', Grid2X2, 'Корпус, диски и окошки', 'full primary') +
         btn('symbols', Pencil, 'Шкалы и значки', 'full bordered') +
-        `<label>Раскладка<select data-key="arrangement" aria-label="Раскладка">${Object.entries(
-          arrangements,
-        )
-          .filter(([id]) => id !== 'custom' || p.arrangement === 'custom')
-          .map(
-            ([id, title]) =>
-              `<option value="${id}" ${(p.arrangement || 'line') === id ? 'selected' : ''}>${title}</option>`,
-          )
-          .join('')}</select></label>` +
+        (p.housing
+          ? '<small>Свой контур · раскладка в редакторе корпуса</small>'
+          : `<label>Раскладка<select data-key="arrangement" aria-label="Раскладка">${Object.entries(
+              arrangements,
+            )
+              .filter(([id]) => id !== 'custom' || p.arrangement === 'custom')
+              .map(
+                ([id, title]) =>
+                  `<option value="${id}" ${(p.arrangement || 'line') === id ? 'selected' : ''}>${title}</option>`,
+              )
+              .join('')}</select></label>`) +
         (p.arrangement === 'grid' ? field('Рядов', 'bands', p.bands || 2, 2, 4, 1, '') : '') +
         '<small>Количество дисков</small>' +
         seg(
@@ -389,13 +392,19 @@ function counterSettings() {
         weight(p) +
         '</small>' +
         `<select aria-label="Рисунок" data-key="design">${themes.map(([key, title]) => `<option value="${key}" ${p.design === key ? 'selected' : ''}>${title}</option>`).join('')}</select>
-        <select aria-label="Форма корпуса" data-key="shell">${shellOptions(p)}</select>
+        ${p.housing ? '' : '<select aria-label="Форма корпуса" data-key="shell">' + shellOptions(p) + '</select>'}
      <label>Надпись<input aria-label="Надпись" data-key="caption" maxlength="20" placeholder="Без надписи" value="${esc(p.caption)}"></label>` +
         btn('assembly', BookOpen, 'Схема сборки · PDF', 'bordered full'),
     ) +
     block(
       'Механизм',
-      field('Диаметр дисков', 'diameter', p.diameter, 44, 76, 1) +
+      (p.autoSize
+        ? '<small>Автоподбор Ø · ' +
+          counterSize(p)
+            .factors.map((f) => round(50 * f))
+            .join(' / ') +
+          ' мм</small>'
+        : field('Диаметр дисков', 'diameter', p.diameter, 44, 76, 1)) +
         field('Диаметр оси', 'axle', p.axle, 2, 5, 0.1) +
         field('Осевой зазор', 'gap', p.gap, 0.2, 2, 0.1) +
         toggle('Насечки на ободе', 'grip', p.grip) +
@@ -1046,6 +1055,8 @@ function action(code) {
               )
             }
         }
+        if (p.housing && p.digits < Number(arg))
+          p.placements = arrangeInside(p.housing, p.placements, p.diameter / 50)
         p.scales = p.glyphs
           ? Array.from({ length: Number(arg) }, (_, i) => scales(p)[i] ?? 10)
           : [...Array(7).fill(10), ...scales(p)].slice(-Number(arg))
@@ -1285,7 +1296,13 @@ document.addEventListener('change', (e) => {
   const [scope, k] = key.split('.'),
     q = selected()
   change(() => {
-    if (key === 'arrangement') {
+    if (key === 'diameter' && p.housing) {
+      for (const pt of p.placements) {
+        pt[0] *= p.diameter / value
+        pt[1] *= p.diameter / value
+      }
+      p.diameter = value
+    } else if (key === 'arrangement') {
       p.arrangement = value
       delete p.placements
     } else if (scope === 'scale') {

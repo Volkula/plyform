@@ -136,7 +136,24 @@ click('symbols')
 op('letters')
 op('dial-1')
 op('signs')
+const svgFile = async (selector, body) => {
+  const input = $(selector)
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [
+      {
+        name: 'a.svg',
+        text: async () =>
+          `<svg xmlns="http://www.w3.org/2000/svg" width="180mm" height="112mm" viewBox="0 0 180 112">${body}</svg>`,
+      },
+    ],
+  })
+  await input.onchange()
+}
+op('upload-1')
+await svgFile('.pictureInput', '<path d="M0 0 L5 10 L10 0"/>')
 op('apply')
+assert.ok(state().glyphs[1].labels[1].lines.length)
 assert.equal(state().glyphs[0].labels[0], 'А')
 assert.equal(state().glyphs[1].labels[0], '♥')
 click('dialEditor')
@@ -146,6 +163,41 @@ assert.equal(state().arrangement, 'custom')
 assert.equal(state().placements.length, 5)
 click('digits:6')
 assert.equal(state().placements.length, 6)
+click('dialEditor')
+op('import')
+await svgFile('.svgFile', '<rect width="180" height="112" rx="12"/>')
+assert.ok($('.autoSize').checked, $('.fitMessage').textContent)
+op('apply')
+assert.ok(state().housing?.length > 4, $('.fitMessage').textContent)
+assert.equal(state().autoSize, true)
+click('dialEditor')
+op('draw')
+const paper = $('.dialMap')
+paper.setPointerCapture = () => {}
+paper.getScreenCTM = () => ({ inverse: () => null })
+globalThis.DOMPoint = class {
+  constructor(x, y) {
+    this.x = x
+    this.y = y
+  }
+  matrixTransform() {
+    return this
+  }
+}
+for (const [x, y] of [
+  [-108, -60],
+  [108, -60],
+  [108, 60],
+  [-108, 60],
+]) {
+  paper.onpointerdown({ target: paper, button: 0, pointerId: 1, clientX: x, clientY: y })
+  paper.onpointerup({ pointerId: 1 })
+}
+op('finish')
+op('apply')
+assert.equal(state().housing.length, 4)
+click('undo')
+click('undo')
 set('shell', 'cog')
 assert.equal(state().shell, 'cog')
 click('assembly')

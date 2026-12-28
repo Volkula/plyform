@@ -416,7 +416,8 @@ function finish(q, p) {
     )
     q.engrave = clipArt([...frames, ...q.engrave], q.paths)
   }
-  if (q.kitPart && q.engrave?.length) q.engrave = clipArt(q.engrave, flatten(q, q.paths))
+  if ((q.kitPart || (q.clipFace && !q.framed)) && q.engrave?.length)
+    q.engrave = clipArt(q.engrave, flatten(q, q.paths))
   q.originalMarks = q.engrave || []
   if (q.art?.length || q.hideMarks) {
     const custom = clipArt((q.art || []).flatMap(artLines), flatten(q, q.paths))
@@ -437,6 +438,11 @@ function finish(q, p) {
     0,
   )
   return q
+}
+export function panelRisks(p) {
+  return counterParts(p, panel, rounded, true).flatMap(
+    (q) => finish({ ...q, notches: [], warnings: [], framed: false }, p).risks,
+  )
 }
 export function compute(p) {
   const parts = partsOf(p)

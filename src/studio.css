@@ -343,3 +343,35 @@
 .labels button {
   padding: 3px 6px;
 }
+.shellConfig:not([hidden]),
+.drawing:not([hidden]),
+.ownConfig:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.fitMessage {
+  position: absolute;
+  bottom: 9px;
+  max-width: 95%;
+  text-align: center;
+  pointer-events: none;
+  font-weight: 650;
+  font-size: 12px;
+  padding: 7px 11px;
+  color: #106957;
+  background: #f4fffcf0;
+  border: 1px solid #b7e1d9;
+  border-radius: 9px;
+}
+.fitMessage.problem {
+  background: #fff5e9;
+  color: #b4380c;
+  border-color: #f9bf96;
+}
+#studio .shellConfig input[type='checkbox'] {
+  margin-right: auto;
+}
+.dialMap {
+  user-select: none;
+}

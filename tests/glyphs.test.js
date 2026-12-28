@@ -21,7 +21,7 @@ test('mixed image and letter wheels round-trip and engrave on both vector export
   assert.equal(g.windows.length, 2)
   assert.ok(g.windows[1][2] > g.windows[0][2])
   const parts = compute(p)
-  for (const q of parts) assert.ok((q.engrave||[]).every((line) => line.flat().every(Number.isFinite)))
+  for (const q of parts) assert.ok((q.engrave || []).every((line) => line.flat().every(Number.isFinite)))
   const sheet = layout(parts, 500, 500)[0]
   for (const exportFile of [svg, dxf]) assert.doesNotMatch(exportFile(sheet, 500, 500), /NaN|undefined/)
   p.scales[0] = 4
