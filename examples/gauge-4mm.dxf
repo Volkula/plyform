@@ -21,7 +21,9 @@ LWPOLYLINE
 100
 AcDbEntity
 8
-0
+CUT
+62
+1
 100
 AcDbPolyline
 90
@@ -129,7 +131,9 @@ LWPOLYLINE
 100
 AcDbEntity
 8
-0
+CUT
+62
+1
 100
 AcDbPolyline
 90
@@ -269,7 +273,9 @@ LWPOLYLINE
 100
 AcDbEntity
 8
-0
+CUT
+62
+1
 100
 AcDbPolyline
 90

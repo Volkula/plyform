@@ -77,7 +77,24 @@ export function parseProject(text) {
       }
     }
   }
-  check(p.version === 1 && ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge'].includes(p.type))
+  check(
+    p.version === 1 && ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge', 'counter'].includes(p.type),
+  )
+  if (p.type === 'counter') {
+    check([2, 3].includes(p.digits))
+    check(Number.isInteger(p.value))
+    n(p.value, 0, 10 ** p.digits - 1)
+    n(p.diameter, 44, 76)
+    n(p.axle, 2, 5)
+    n(p.gap, 0.2, 2)
+    check(['plain', 'dragon', 'crystals', 'compass'].includes(p.design))
+    check(['round','facet','scroll'].includes(p.shell))
+    check(typeof p.grip === 'boolean' && typeof p.caption === 'string' && p.caption.length <= 20)
+    for (const [id, change] of Object.entries(p.changes)) {
+      if (['face', 'rear', 'wheel0', 'wheel1', 'wheel2'].includes(id))
+        check(Object.keys(change).every((key) => key === 'hidden'))
+    }
+  }
   if (p.type === 'hinge') {
     n(p.angle, 0, 180)
     n(p.bore, 1, 12)

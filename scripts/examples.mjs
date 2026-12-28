@@ -6,6 +6,7 @@ for (const t of [3, 4]) {
   for (const [kind, p] of [
     ['gauge', gauge(t, 0.15)],
     ['tray', { ...preset(), t }],
+    ['counter', { ...preset('counter'), t, sheetW: 225, sheetH: 125 }],
   ]) {
     const parts = compute(p)
     if (parts.some((q) => q.warnings.length)) throw Error('Check ' + kind + ' ' + t)
@@ -16,7 +17,7 @@ for (const t of [3, 4]) {
     writeFileSync(path + '.json', JSON.stringify(p, null, 2) + '\n')
     writeFileSync(path + '.svg', svg(sheets[0], w, h))
     writeFileSync(path + '.dxf', dxf(sheets[0], w, h))
-    if (kind === 'tray') writeFileSync(path + '.stl', new Uint8Array(stl(parts, t)))
+    if (kind !== 'gauge') writeFileSync(path + '.stl', new Uint8Array(stl(parts, t)))
   }
 }
 
@@ -46,3 +47,18 @@ for (const label of result.labels) {
   ctx.fillText(String(label.value), x, y + 5)
 }
 writeFileSync('examples/preview.png', canvas.toBuffer('image/png'))
+
+const counter = preset('counter')
+const preview = createCanvas(920, 550)
+render(
+  preview,
+  prepare(compute(counter), counter),
+  counter,
+  { ...viewDefault(), az: 0.08, el: 1.24, dimensions: false },
+  null,
+)
+const bg = preview.getContext('2d')
+bg.globalCompositeOperation = 'destination-over'
+bg.fillStyle = '#f3f5f6'
+bg.fillRect(0, 0, preview.width, preview.height)
+writeFileSync('examples/counter.png', preview.toBuffer('image/png'))

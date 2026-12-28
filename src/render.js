@@ -124,6 +124,52 @@ function shade(env, scale, chosen) {
     } else for (let j = 0; j < 3; j++) rgba[k * 4 + j] *= s
   }
 }
+// Test line samples against the same depth/part buffers as the mesh. A dial
+// under a cover is visible only through its window and along its exposed rim.
+function drawMarkings(ctx, items, env, project, scale, ratio) {
+  if (env.eye[1] <= 0) return
+  const { width, height, ids, depth } = env
+  ctx.save()
+  ctx.strokeStyle = '#502607'
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  items.forEach(({ q, shift }, i) => {
+    if (!q.engrave) return
+    ctx.lineWidth = Math.max(0.8 * ratio, (q.wheel !== undefined ? 0.48 : 0.26) * scale)
+    ctx.beginPath()
+    for (const line of q.engrave) {
+      let pen = false,
+        prev
+      for (const [a, b] of line) {
+        const v = project(world(q, [a, b, env.t], env.t), shift)
+        if (prev) {
+          const n = Math.max(1, Math.ceil(Math.hypot(v[0] - prev[0], v[1] - prev[1])))
+          for (let j = 0; j <= n; j++) {
+            const f = j / n,
+              x = prev[0] + f * (v[0] - prev[0]),
+              y = prev[1] + f * (v[1] - prev[1])
+            const at = Math.round(x) + width * Math.round(y)
+            const visible =
+              x >= 0 &&
+              x < width &&
+              y >= 0 &&
+              y < height &&
+              ids[at] === i + 1 &&
+              depth[at] < prev[2] + f * (v[2] - prev[2]) + 2
+            if (visible) {
+              if (pen) ctx.lineTo(x, y)
+              else ctx.moveTo(x, y)
+            }
+            pen = visible
+          }
+        }
+        prev = v
+      }
+    }
+    ctx.stroke()
+  })
+  ctx.restore()
+}
 export function render(canvas, items, p, view, active, ratio = 1, fast = false, toolbarWidth = 0) {
   const w = canvas.width,
     h = canvas.height,
@@ -174,6 +220,8 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
     const { q, tris } = item
     const dv = sub(add(q.pos, mul(q.size, 0.5)), center)
     const shift = mul(dv, spread * 0.9)
+    if (q.counter && spread)
+      shift[1] += (q.id === 'face' ? 1 : q.id === 'rear' ? -1 : 0) * spread * p.diameter * 0.63
     if (q.id === active) chosen = i + 1
     item.shift = shift
     env.index = i + 1
@@ -187,6 +235,7 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
   })
   if (!fast) shade(env, scale, chosen)
   ctx.putImageData(image, 0, 0)
+  drawMarkings(ctx, items, env, project, scale, ratio)
   ctx.save()
   if (items.length && el > 0) {
     ctx.globalCompositeOperation = 'destination-over'
@@ -224,7 +273,6 @@ export function render(canvas, items, p, view, active, ratio = 1, fast = false, 
       if (!moving?.links.includes(q.id)) continue
       const a = q.pos.map((v, i) => Math.max(v, moving.pos[i]))
       const b = q.end.map((v, i) => Math.min(v, moving.end[i]))
-      const k = 3 - moving.axis - q.axis
       for (const i of [moving.axis, q.axis]) a[i] = b[i] = (a[i] + b[i]) / 2
       const [x, y] = project(a),
         [u, v] = project(b)

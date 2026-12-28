@@ -1,0 +1,289 @@
+import { lettering } from './lettering.js'
+
+const tau = Math.PI * 2
+const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i))
+const poly = (n, f) => seq(n + 1, (i) => f(i / n))
+const closed = (g) => [...g, g[0]]
+const arc = (x, y, w, h, start = 0, end = tau) =>
+  poly(40, (t) => {
+    const a = start + (end - start) * t
+    return [x + w * Math.cos(a), y + h * Math.sin(a)]
+  })
+const polar = (x, y, r, a) => [x + r * Math.cos(a), y + r * Math.sin(a)]
+export function rotatePoint([x, y], cx, cy, angle) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+  return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]
+}
+export const counterDefaults = () => ({
+  name: 'Счётчик HP',
+  t: 3,
+  cols: 0,
+  rows: 0,
+  handle: false,
+  digits: 2,
+  diameter: 50,
+  axle: 3,
+  gap: 0.5,
+  value: 46,
+  design: 'dragon',
+  shell: 'round',
+  caption: 'HP TRACKER',
+  grip: true,
+})
+export function counterSize(p) {
+  const r = p.diameter / 2,
+    k = r / 25,
+    pair = p.digits === 2
+  const spacing = 2 * r + 1.6
+  const cx = pair ? 20 * k : 29 * k,
+    cy = pair ? 29 * k : 31 * k
+  const w = 2 * cx + (p.digits - 1) * spacing,
+    h = (pair ? 58 : 51) * k
+  const centers = seq(p.digits, (i) => [cx + i * spacing, cy])
+  const windows = pair
+    ? [[w / 2, cy, 20 * k + 1.6, 9.4 * k]]
+    : centers.map(([x, y]) => [x, y - 19 * k, 9 * k, 9.4 * k])
+  return { w, h, r, k, centers, windows, pair }
+}
+
+function dragon() {
+  const paths = []
+  for (const sign of [-1, 1]) {
+    for (const [width, height] of [
+      [12, 6.5],
+      [13.3, 8],
+    ]) {
+      paths.push(poly(36, (t) => [width * (2 * t - 1), sign * height * Math.sin(Math.PI * t)]))
+    }
+    paths.push(poly(20, (t) => [sign * 2.9 * Math.sin(t * Math.PI), -5.8 + t * 11.6]))
+    paths.push(poly(20, (t) => [sign * 3.6 * Math.sin(t * Math.PI), -6.1 + t * 12.2]))
+    for (let j = -6; j <= 6; j++) {
+      const a = (j * Math.PI) / 15,
+        b = 3.9 + (j % 2 === 0 ? 0 : 0.6)
+      const end = 5.45 + Math.cos(a) * 1.5
+      paths.push([
+        [sign * b * Math.cos(a), b * Math.sin(a)],
+        [sign * end * Math.cos(a + 0.04), end * Math.sin(a + 0.04)],
+      ])
+    }
+    for (let row = 0; row < 2; row++) {
+      for (let i = -2; i <= 2; i++) {
+        const x = 5.2 * i + (row ? 1.3 : 0)
+        paths.push(
+          poly(14, (t) => [
+            x + (t - 0.5) * 5.2,
+            sign *
+              (8.7 - 2.2 * ((x + (t - 0.5) * 5.2) / 12) ** 2 + row * 3.1 + 2.6 * Math.sin(t * Math.PI)),
+          ]),
+        )
+      }
+    }
+  }
+  paths.push(arc(0, 0, 7.8, 6.5))
+  return paths
+}
+function crystals() {
+  const paths = [
+    [
+      [0, -14],
+      [0, -7],
+    ],
+    [
+      [0, 13],
+      [0, 5],
+    ],
+  ]
+  for (const s of [-1, 1]) {
+    paths.push([
+      [0, 13],
+      [s * 9, 8],
+      [s * 13, -6],
+      [s * 6, -3],
+      [s * 5, -9],
+      [0, -14],
+    ])
+    paths.push([
+      [0, -7],
+      [s * 5, -9],
+      [s * 4, 7],
+      [0, 13],
+    ])
+    paths.push([
+      [s * 13, -6],
+      [s * 8, -0.4],
+      [s * 4, 7],
+    ])
+    paths.push([
+      [0, 5],
+      [s * 4, 7],
+    ])
+    paths.push([
+      [s * 9, 8],
+      [s * 8, -0.4],
+      [s * 6, -3],
+    ])
+    for (let i = 0; i < 3; i++)
+      paths.push([
+        [s * (1 + i * 0.8), 11 - i * 0.9],
+        [s * (1 + i * 0.8), 7.6 - i * 0.4],
+      ])
+    paths.push(
+      closed([
+        [s * 10, -13],
+        [s * 11, -11],
+        [s * 10, -9],
+        [s * 9, -11],
+      ]),
+    )
+  }
+  return paths
+}
+function compass() {
+  const paths = [arc(0, 0, 4.4, 4.4), arc(0, 0, 11, 11), arc(0, 0, 12, 12)]
+  for (let i = 0; i < 8; i++) {
+    const a = (tau * i) / 8,
+      end = polar(0, 0, i % 2 ? 9 : 14, a)
+    paths.push([polar(0, 0, 4.4, a - 0.39), end, polar(0, 0, 4.4, a + 0.39)])
+    paths.push([polar(0, 0, 4.4, a), end])
+  }
+  for (let i = 0; i < 48; i++)
+    if (i % 6) paths.push([polar(0, 0, 10, (tau * i) / 48), polar(0, 0, 11, (tau * i) / 48)])
+  return paths
+}
+function shell(p, geo, rounded, gap = 0) {
+  const { w, h, k } = geo
+  const d = gap * k
+  if (p.shell === 'facet') {
+    const b = 10 * k + d * (Math.sqrt(2) - 1)
+    return [
+      [b, d],
+      [w - b, d],
+      [w - d, b],
+      [w - d, h - b],
+      [w - b, h - d],
+      [b, h - d],
+      [d, h - b],
+      [d, b],
+    ]
+  }
+  if (p.shell === 'scroll') {
+    const edge = poly(60, (t) => [
+      d + (w - 2 * d) * t,
+      d + (1.8 * k * (1 - Math.cos(4 * Math.PI * t))) / 2,
+    ])
+    // Rounded end caps and two shallow arcs on each long edge.
+    const mid = rounded(d, d, w - 2 * d, h - 2 * d, 7 * k - d)
+    const n = mid.length / 4
+    const top = edge.map(([x, y]) => [7 * k + ((x - d) * (w - 14 * k)) / (w - 2 * d), y]).slice(1, -1)
+    const bottom = top.map(([x, y]) => [w - x, h - y])
+    return [...mid.slice(0, n), ...bottom, ...mid.slice(n, n * 3), ...top, ...mid.slice(n * 3)]
+  }
+  return rounded(d, d, w - 2 * d, h - 2 * d, 13 * k - d)
+}
+function decoration(p, geo, rounded) {
+  const { w, h, centers, windows, k, pair } = geo
+  const paths = []
+  if (p.design !== 'plain') {
+    paths.push(closed(shell(p, geo, rounded, 1.65)), closed(shell(p, geo, rounded, 2.6)))
+    const pattern = { dragon, crystals, compass }[p.design]()
+    for (const [cx, cy] of centers) {
+      const scale = k * (pair ? 1 : 0.72)
+      const mirror = cx > w / 2 ? -1 : 1
+      for (const line of pattern)
+        paths.push(line.map(([x, y]) => [cx + mirror * scale * x, cy + scale * y]))
+    }
+    if (pair) {
+      const cx = w / 2
+      for (const s of [-1, 1]) {
+        paths.push(poly(32, (t) => [cx + s * (2 + 27 * t) * k, k * (19 - 10 * Math.sin(t * 2.4))]))
+        paths.push(poly(24, (t) => [cx + s * (2 + 26 * t) * k, k * (20 - 9 * Math.sin(t * 2.4))]))
+        paths.push(
+          poly(40, (t) => {
+            const a = 3 * t * Math.PI
+            return [cx + s * k * (10 + (1 - t) * 5 * Math.cos(a)), k * (9 + (1 - t) * 4 * Math.sin(a))]
+          }),
+        )
+      }
+      paths.push(
+        closed([
+          [cx, 6 * k],
+          [cx + 3 * k, 11 * k],
+          [cx, 16 * k],
+          [cx - 3 * k, 11 * k],
+        ]),
+      )
+      paths.push([
+        [cx, 7 * k],
+        [cx, 15 * k],
+      ])
+    }
+  }
+  for (const [x, y, a, b] of windows)
+    paths.push(closed(rounded(x - a / 2 - k, y - b / 2 - k, a + 2 * k, b + 2 * k, 3.5 * k)))
+  const title = lettering(
+    p.caption,
+    w / 2,
+    h - (pair ? 8.3 : 6.6) * k,
+    (pair ? 4.2 : 3.2) * k,
+    w - 28 * k,
+  )
+  paths.push(...title)
+  return paths
+}
+export function counterParts(p, panel, rounded) {
+  const geo = counterSize(p)
+  const { w, h, r, k, centers, windows, pair } = geo
+  const hole = ([x, y], d) => ({ kind: 'circle', x, y, w: d, h: d, auto: true })
+  const bores = centers.map((pt) => hole(pt, p.axle + 0.15))
+  const apertures = windows.map(([x, y, a, b]) => ({
+    kind: 'path',
+    auto: true,
+    points: rounded(x - a / 2, y - b / 2, a, b, 2.5 * k),
+  }))
+  const face = panel('face', 'Лицевая панель', 1, [0, 2 * p.t + p.gap, 0], w, h, {
+    counter: true,
+    outline: [shell(p, geo, rounded)],
+    cuts: [...bores, ...apertures],
+    engrave: decoration(p, geo, rounded),
+  })
+  const back = panel('rear', 'Задняя панель', 1, [0, 0, 0], w, h, {
+    counter: true,
+    outline: [shell(p, geo, rounded)],
+    cuts: bores,
+  })
+  const disks = centers.map(([x, y], i) => {
+    const index = p.digits - i - 1
+    const value = Math.floor(p.value / 10 ** index) % 10
+    const origin = pair ? [r + (i ? -1 : 1) * 19 * k, r] : [r, r - 19 * k]
+    const paths = [arc(r, r, 4.5 * k, 4.5 * k), arc(r, r, 11.6 * k, 11.6 * k)]
+    for (let num = 0; num < 10; num++) {
+      const a = (tau * num) / 10
+      const lines = lettering(String(num), ...origin, 5.9 * k)
+      const direction = pair ? (i ? Math.PI : 0) : -Math.PI / 2
+      lines.push([
+        polar(r, r, 12.8 * k, direction + tau / 20),
+        polar(r, r, 21.7 * k, direction + tau / 20),
+      ])
+      for (const line of lines) paths.push(line.map((pt) => rotatePoint(pt, r, r, a)))
+    }
+    const rim = seq(160, (j) => polar(r, r, r - (p.grip && j % 4 === 2 ? 0.95 * k : 0), (tau * j) / 160))
+    return panel(
+      'wheel' + i,
+      ['Единицы', 'Десятки', 'Сотни'][index],
+      1,
+      [x - r, p.t + p.gap / 2, y - r],
+      2 * r,
+      2 * r,
+      {
+        counter: true,
+        wheel: i,
+        turn: (-value * tau) / 10,
+        outline: [rim],
+        cuts: [hole([r, r], p.axle + 0.45)],
+        engrave: paths,
+      },
+    )
+  })
+  return [face, ...disks, back]
+}

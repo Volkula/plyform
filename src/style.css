@@ -880,3 +880,58 @@ dialog a {
 .dragReadout.snapped {
   background: #076853f5;
 }
+
+.themes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.themeCard {
+  flex-direction: column;
+  background: #f6f7f8;
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+.themeCard:hover {
+  background: var(--warm);
+  border-color: var(--hot);
+}
+.themeCard svg {
+  width: 100%;
+  max-height: 94px;
+  filter: drop-shadow(0 3px 0 #966038);
+}
+.dialpad {
+  bottom: 17px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 4px;
+}
+.numeral {
+  background: #26313b;
+  color: #fff;
+  font:
+    18px Plex,
+    monospace;
+  min-width: 30px;
+  border-radius: 6px;
+  padding: 0 8px;
+}
+.numeral:hover {
+  background: #bd4b16;
+}
+.dialpad .icon:hover {
+  background: var(--warm);
+  color: var(--hot);
+}
+.createCounter .i {
+  color: var(--hot);
+}
+[data-key='caption'] {
+  margin-top: 6px;
+}
+@media (max-width: 1060px) {
+  .dialpad {
+    bottom: 68px;
+  }
+}

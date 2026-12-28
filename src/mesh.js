@@ -1,10 +1,12 @@
 import { ShapeUtils, Vector2, Vector3 } from 'three'
 import { basis, bendInfo, islands } from './model.js'
+import { rotatePoint } from './counter.js'
 
 export function world(q, point, t) {
   const [u, v, n] = basis[q.axis],
     out = q.pos.slice()
   let [x, y, z] = point
+  if (q.turn) [x, y] = rotatePoint([x, y], q.w / 2, q.h / 2, q.turn)
   if (q.bend) {
     const { start, end, radius } = q.curve || bendInfo(q)
     const s = Math.min(end, Math.max(start, x)),
@@ -69,7 +71,7 @@ function conform(faces, pts) {
       for (let j = left; j < list.length && pts[list[j]][k] < hi; j++) {
         const m = list[j],
           [u, v] = pts[m]
-          if (m === c || Math.abs((u - x) * dy - (v - y) * dx) > 1e-8) continue
+        if (m === c || Math.abs((u - x) * dy - (v - y) * dx) > 1e-8) continue
         index.set(key(a, m), true)
         index.set(key(m, b), true)
         queue.push([a, m, c], [m, b, c])

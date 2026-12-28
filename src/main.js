@@ -1,9 +1,11 @@
 import './style.css'
 import { dragDelta, place, handlePoints } from './drag.js'
+import { counterSize } from './counter.js'
 import notices from '../THIRD_PARTY.txt?raw'
 import license from '../LICENSE?raw'
 import {
   Box,
+  Dices,
   Layers,
   Settings2,
   SlidersHorizontal,
@@ -69,7 +71,7 @@ import {
 } from './model.js'
 import { prepare, render, viewDefault } from './render.js'
 import { stl } from './mesh.js'
-import { pathData, svg, dxf, readVector, imported } from './io.js'
+import { pathData, strokeData, svg, dxf, readVector, imported } from './io.js'
 import { parseProject } from './project.js'
 
 const $ = (s) => document.querySelector(s)
@@ -126,7 +128,7 @@ let parts = [],
   items = [],
   active = null,
   mode = 'model',
-  view = viewDefault(),
+  view = initialView(),
   scene,
   interaction = 'select',
   cut = -1,
@@ -198,14 +200,23 @@ function history(from, to) {
   if (!from.length) return
   delete view.frame
   to.push(JSON.stringify(p))
+  const was = p.type
   p = JSON.parse(from.pop())
+  if (was !== p.type) {
+    resetView()
+    mode = 'model'
+    active = null
+  }
   cut = -1
   draft = []
   update()
   persist()
 }
+function initialView() {
+  return p.type === 'counter' ? { ...viewDefault(), az: 0.07, el: 1.24 } : viewDefault()
+}
 function resetView() {
-  view = viewDefault()
+  view = initialView()
   exploding = false
   zoom2 = 1
   offset2 = [0, 0]
@@ -271,7 +282,8 @@ function sidebar() {
     ${q.warnings.length ? '<span class="warn">!</span>' : ''}${tool('eye:' + q.id, q.hidden ? EyeOff : Eye, q.hidden ? 'Показать' : 'Скрыть только в 3D')}</div>`,
     )
     .join('')}</div></div>
-  ${btn('add', Plus, 'Добавить деталь', 'full add')}</div>
+  ${btn('add', Plus, 'Добавить деталь', 'full add')}
+  ${btn('counters', Dices, 'Счётчик', 'full bordered createCounter')}</div>
   <div class="block group">${btn('templates', LayoutGrid, 'Шаблоны') + btn('file', FolderOpen, 'Проект') + btn('help', BookOpen, 'Как работать')}</div>`
 }
 const globalFields = () =>
@@ -292,6 +304,65 @@ const quality = () =>
       field('Допуск на стык', 'fit', p.fit, 0, 0.8, 0.01) +
       field('Мин. перемычка', 'weak', p.weak, 0.5, 12, 0.1),
   )
+const themes = [
+  ['dragon', 'Дракон'],
+  ['crystals', 'Кристаллы'],
+  ['compass', 'Компас'],
+  ['plain', 'Минимализм'],
+]
+function themeCard([design, title]) {
+  const [q] = compute({ ...preset('counter'), design })
+  const thumb = `<svg viewBox="-1 -1 ${q.w + 2} ${q.h + 2}" aria-hidden="true">
+    <path d="${pathData(q.paths)}" fill="#edc48d" fill-rule="evenodd" stroke="#85502a" stroke-width=".8"/>
+    <path d="${strokeData(q.engrave)}" stroke="#62350e" stroke-width=".43" fill="none" stroke-linejoin="round"/></svg>`
+  return btn('counter:' + design, null, thumb + title, 'themeCard', title)
+}
+function counterSettings() {
+  const { w, h } = counterSize(p)
+  const stack = round(3 * p.t + p.gap)
+  return (
+    block(
+      'Счётчик',
+      seg([
+        ['digits:2', '00 – 99', p.digits === 2],
+        ['digits:3', '000 – 999', p.digits === 3],
+      ]) +
+        field('Показание', 'value', p.value, 0, 10 ** p.digits - 1, 1, '') +
+        `<select aria-label="Рисунок" data-key="design">${themes.map(([key, title]) => `<option value="${key}" ${p.design === key ? 'selected' : ''}>${title}</option>`).join('')}</select>
+        <select aria-label="Форма корпуса" data-key="shell">${[
+          ['round', 'Скруглённый корпус'],
+          ['facet', 'Скошенные углы'],
+          ['scroll', 'Волнистые края'],
+        ]
+          .map(
+            ([key, title]) =>
+              `<option value="${key}" ${p.shell === key ? 'selected' : ''}>${title}</option>`,
+          )
+          .join('')}</select>
+     <label>Надпись<input aria-label="Надпись" data-key="caption" maxlength="20" placeholder="Без надписи" value="${esc(p.caption)}"></label>` +
+        btn('assembly', BookOpen, 'Схема сборки', 'bordered full'),
+    ) +
+    block(
+      'Механизм',
+      field('Диаметр дисков', 'diameter', p.diameter, 44, 76, 1) +
+        field('Диаметр оси', 'axle', p.axle, 2, 5, 0.1) +
+        field('Осевой зазор', 'gap', p.gap, 0.2, 2, 0.1) +
+        toggle('Насечки на ободе', 'grip', p.grip) +
+        `<small>Панель ${round(w)} × ${round(h)} мм<br>Толщина сборки ${stack} мм</small>`,
+    ) +
+    globalFields()
+  )
+}
+function counterGuide() {
+  modal(
+    'Сборка счётчика',
+    `<p><b>1. Гравировка.</b> Выполните синие линии ENGRAVE на лицевой стороне и дисках, затем красные контуры CUT. Заднюю панель оставьте без рисунка.</p>
+    <p><b>2. Оси.</b> Подготовьте ${p.digits} разъёмные оси с гладким стержнем Ø ${p.axle} мм. Отверстия в крышках Ø ${round(p.axle + 0.15)} мм, в дисках Ø ${round(p.axle + 0.45)} мм.</p>
+    <p><b>3. Порядок слоёв.</b> Задняя панель → диски цифрами вверх в том же порядке, что на раскрое → лицевая панель. ${p.digits === 2 ? 'Выставьте нули к центру.' : 'Выставьте нули вверх.'}</p>
+    <p>Оставьте между головками осей ${round(3 * p.t + p.gap)} мм для трёх слоёв и зазора ${p.gap} мм. Подберите длину по реальной толщине. Проверьте, что диски вращаются без заедания, и отрегулируйте трение.</p>
+    <small>Оси и шайбы приобретаются отдельно. Каждый разряд вращается вручную. Шагового фиксатора и автоматического переноса разрядов нет.</small>`,
+  )
+}
 function properties() {
   const q = selected(),
     c = currentCut()
@@ -308,6 +379,9 @@ function properties() {
     )
     if (q) html += block('Выбрано', head(esc(q.name)) + btn('edit', Pencil, 'К контуру', 'bordered'))
     html += globalFields()
+  } else if (p.type === 'counter' && (!q || q.counter)) {
+    if (q) html += block('', head(esc(q.name)) + btn('root', Box, 'Вся сборка', 'bordered full'))
+    html += counterSettings()
   } else if (!q) {
     const regular = !['blank', 'bend', 'hinge'].includes(p.type)
     if (regular)
@@ -420,7 +494,13 @@ function properties() {
     block(
       '',
       head(
-        mode === 'sheet' ? 'Раскрой' : q ? 'Деталь' : 'Параметры',
+        mode === 'sheet'
+          ? 'Раскрой'
+          : p.type === 'counter' && (!q || q.counter)
+            ? 'Генератор'
+            : q
+              ? 'Деталь'
+              : 'Параметры',
         btn('settings', X, '', 'mobile', 'Закрыть') + '<small class="optional">мм</small>',
       ),
     ) + html
@@ -440,19 +520,23 @@ function controls() {
     `<div class="float">${tool('select', MousePointer2, 'Выбор · V', interaction === 'select') + tool('pan', Hand, 'Перемещение · H', interaction === 'pan') + sep}
    ${
      model
-       ? tool('magnet', Magnet, 'Привязка к краям и центрам · Alt отключает', magnetic) +
+       ? (p.type === 'counter'
+           ? tool('assembly', BookOpen, 'Схема сборки')
+           : tool('magnet', Magnet, 'Привязка к краям и центрам · Alt отключает', magnetic)) +
          tool('dims', Ruler, 'Размеры', view.dimensions) +
          tool('explode', UnfoldHorizontal, 'Разнести детали', exploding) +
          tool('rotate', RotateCw, 'Повернуть на 90°') +
          sep +
          tool('add', Plus, 'Добавить деталь')
-       : shape
-         ? tool('hole:circle', Circle, 'Круг', interaction === 'circle') +
-           tool('hole:rect', Square, 'Прямоугольник', interaction === 'rect') +
-           tool('hole:slot', RectangleHorizontal, 'Паз', interaction === 'slot') +
-           tool('hole:path', Pentagon, 'Многоугольник', interaction === 'path') +
-           tool('outline', Waypoints, 'Нарисовать внешний контур', interaction === 'outline')
-         : tool('export', Download, 'Экспорт листа')
+       : shape && selected()?.counter
+         ? tool('assembly', BookOpen, 'Схема сборки')
+         : shape
+           ? tool('hole:circle', Circle, 'Круг', interaction === 'circle') +
+             tool('hole:rect', Square, 'Прямоугольник', interaction === 'rect') +
+             tool('hole:slot', RectangleHorizontal, 'Паз', interaction === 'slot') +
+             tool('hole:path', Pentagon, 'Многоугольник', interaction === 'path') +
+             tool('outline', Waypoints, 'Нарисовать внешний контур', interaction === 'outline')
+           : tool('export', Download, 'Экспорт листа')
    }
    </div>`
   const az = view.az,
@@ -466,6 +550,7 @@ function controls() {
     `<div class="float zoom">${tool('out', Minus, 'Уменьшить')}<span id="percent">${Math.round((model ? view.zoom : zoom2) * 100)}%</span>${tool('in', Plus, 'Увеличить') + sep + tool('fit', Maximize2, 'Вписать · F')}</div>
    ${model ? `<svg class="axis" width="82" height="82" viewBox="-41 -41 82 82">${axes.map(([x, y, c, s]) => `<path d="M0 0L${x * 25} ${y * 25}" stroke="${c}" stroke-width="2.3" stroke-linecap="round"/><text x="${x * 34}" y="${y * 34 + 4}" fill="${c}" text-anchor="middle">${s}</text>`).join('')}<circle r="3.5" fill="#656e77"/></svg>` : ''}
    ${model && exploding ? `<label class="float spread">Разнос<input id="spread" type="range" value="${view.spread * 100}" min="0" max="120"></label>` : ''}
+   ${model && !exploding && p.type === 'counter' ? `<div class="float dialpad">${tool('step:-1', Minus, 'Уменьшить показание')}${[...String(p.value).padStart(p.digits, '0')].map((d, i) => btn('wheel:' + i, null, d, 'numeral', 'Повернуть диск ' + (i + 1))).join('')}${tool('step:1', Plus, 'Увеличить показание')}</div>` : ''}
    ${!model ? `<div class="float info">${shape ? (['path', 'outline'].includes(interaction) ? btn('finish', Check, 'Замкнуть · ' + draft.length, 'primary') : btn('editName', Pencil, esc(selected().name))) : btn('prev', null, '‹', '', 'Назад', !sheet) + 'Лист ' + (sheet + 1) + ' / ' + sheets.length + btn('next', null, '›', '', 'Вперёд', sheet + 1 >= sheets.length)}</div>` : ''}`
 }
 function status() {
@@ -474,7 +559,7 @@ function status() {
     len = parts.reduce((s, q) => s + q.len, 0)
   $('footer').innerHTML =
     `<span class="row">${icon(Layers)} Деталей · ${parts.length}</span>${sep}<span>Вырезов · ${cnt}</span><span class="optional">Рез · ${(len / 1000).toFixed(2)} м</span>
-   ${space}<span class="desktop mute">${mode === 'model' ? 'Тяните деталь · Фон — вращение · Alt — без привязки' : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
+   ${space}<span class="desktop mute">${mode === 'model' ? (p.type === 'counter' ? 'Нажмите на обод или цифру, чтобы повернуть диск' : 'Тяните деталь · Фон — вращение · Alt — без привязки') : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
    ${btn('check', warnings.length || layoutError ? TriangleAlert : ShieldCheck, warnings.length || layoutError ? 'Проверить · ' + (warnings.length + Number(!!layoutError)) : 'Проверка пройдена', warnings.length || layoutError ? 'warn' : 'good')}`
 }
 function ui() {
@@ -555,6 +640,10 @@ function drawFlat() {
   coord = { x, y, scale }
   const flip = q?.axis !== 1
   const path = (g, cls, extra = '') => `<path d="${pathData(g)}" class="${cls}" ${extra}/>`
+  const marks = (q) =>
+    q.engrave
+      ? `<path d="${strokeData(q.engrave)}" fill="none" stroke="${shape ? '#593319' : '#1856c4'}" stroke-width="${shape ? 0.3 : 1.1}" pointer-events="none" ${shape ? '' : 'vector-effect="non-scaling-stroke"'}/>`
+      : ''
   const risk = (q) =>
     (shape ? q.risks : q.flatRisks)
       .map((g) =>
@@ -568,8 +657,8 @@ function drawFlat() {
   let html = ''
   if (shape) {
     html = `<g transform="${flip ? 'translate(0 ' + h + ') scale(1 -1)' : ''}"><rect width="${w}" height="${h}" fill="none" stroke="#9ba4ae" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>
-    ${path(q.paths, 'shape') + risk(q)}
-    ${q.cuts.map((c, i) => path([cutPath(c)], 'hit ' + (cut === i ? 'current' : ''), 'data-cut="' + i + '"')).join('')}
+    ${path(q.paths, 'shape') + marks(q) + risk(q)}
+    ${q.counter ? '' : q.cuts.map((c, i) => path([cutPath(c)], 'hit ' + (cut === i ? 'current' : ''), 'data-cut="' + i + '"')).join('')}
     ${draft.length ? `<polyline points="${draft.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#eb551c" stroke-width="2" vector-effect="non-scaling-stroke"/>${draft.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${4 / scale}" fill="#e85217"/>`).join('')}` : ''}</g>`
   } else {
     html =
@@ -577,7 +666,7 @@ function drawFlat() {
       (sheets[sheet] || [])
         .map(
           ({ q, x, y }) =>
-            `<g transform="translate(${x} ${y})">${path(q.flatTool, 'shape ' + (active === q.id ? 'selected' : ''), 'data-select="' + q.id + '"') + risk(q)}</g>`,
+            `<g transform="translate(${x} ${y})">${path(q.flatTool, 'shape ' + (active === q.id ? 'selected' : ''), 'data-select="' + q.id + '"') + marks(q) + risk(q)}</g>`,
         )
         .join('')
   }
@@ -597,7 +686,7 @@ function openAdd() {
   const q = selected()
   modal(
     'Добавить деталь',
-    (q ? entry('attach', Magnet, 'Пристыковать к детали', esc(q.name)) : '') +
+    (q && !q.counter ? entry('attach', Magnet, 'Пристыковать к детали', esc(q.name)) : '') +
       entry('new:1', Layers, 'Горизонтальная панель', 'Основание или полка') +
       entry('new:2', Square, 'Вертикальная панель', 'Стенка в плоскости XY') +
       entry('new:0', Cuboid, 'Поперечная панель', 'Перегородка в плоскости YZ') +
@@ -610,6 +699,9 @@ function openExport() {
   modal(
     'Экспорт',
     `<small>${parts.length} дет. · ${p.t} мм · компенсация реза ${p.kerf} мм</small>` +
+      (p.type === 'counter'
+        ? '<small>Сначала синий слой ENGRAVE — гравировка линий. Затем красный CUT — рез. В STL гравировка не входит.</small>'
+        : '') +
       (err ? btn('check', TriangleAlert, 'Проверьте слабые места', 'warn') : '') +
       (layoutError
         ? `<span class="warn">${esc(layoutError)}</span>`
@@ -741,6 +833,7 @@ function action(code) {
       modal(
         'Шаблоны',
         '<small>Шаблон заменит сборку. Вернуться можно через отмену.</small>' +
+          entry('counters', Dices, 'Счётчик', 'Два или три диска, гравировка и окошки') +
           entry('preset:tray', Grid2X2, 'Органайзер', 'Ручки и съёмные перегородки') +
           entry('preset:box', Box, 'Шкатулка', 'Шесть панелей с шипами') +
           entry('preset:shelf', LayoutGrid, 'Стеллаж', 'Полки и вертикальные секции') +
@@ -772,10 +865,37 @@ function action(code) {
           '<small>Геометрическая оценка ширины материала. Нагрузка, направление волокон, дефекты фанеры и прочность соединений не моделируются.</small>',
       )
       break
+    case 'counters':
+      modal(
+        'Новый счётчик',
+        '<small>Выберите оформление. Счётчик заменит текущую сборку. Ctrl+Z вернёт её.</small><div class="themes">' +
+          themes.map(themeCard).join('') +
+          '</div><small>Два или три разряда, своя надпись и размер дисков. Сменить оформление можно и позже.</small>',
+      )
+      break
+    case 'assembly':
+      counterGuide()
+      break
+    case 'wheel': {
+      const decimal = 10 ** (p.digits - 1 - Number(arg))
+      change(() => (p.value += (Math.floor(p.value / decimal) % 10 === 9 ? -9 : 1) * decimal))
+      break
+    }
+    case 'step':
+      change(() => (p.value = (p.value + Number(arg) + 10 ** p.digits) % 10 ** p.digits))
+      break
+    case 'digits':
+      change(() => {
+        p.digits = Number(arg)
+        p.value %= 10 ** p.digits
+      })
+      break
+    case 'counter':
     case 'preset':
       tree.classList.remove('open')
       change(() => {
-        p = preset(arg)
+        p = a === 'counter' ? { ...preset('counter'), design: arg } : preset(arg)
+        inspector.scrollTop = 0
         active = null
         mode = 'model'
         resetView()
@@ -810,6 +930,7 @@ function action(code) {
       select(null, 'sheet')
       break
     case 'editName':
+      if (q.counter) return counterGuide()
       modal('Название детали', textField('q.name', q.name))
       break
     case 'undo':
@@ -869,6 +990,7 @@ function action(code) {
       )
       break
     case 'remove':
+      if (q.counter) return notify('Диски и панели задаются в генераторе счётчика')
       change(() => {
         override(active).deleted = true
         active = null
@@ -980,7 +1102,7 @@ document.addEventListener('change', (e) => {
   const input = e.target,
     key = input.dataset.key
   if (!key) return
-  if (input.value.trim() === '') {
+  if (input.value.trim() === '' && key !== 'caption') {
     ui()
     return
   }
@@ -1179,6 +1301,7 @@ for (const el of [canvas, flat]) {
       drag = null
       return
     }
+    if (q?.counter) return
     const [x, y] = point(e)
     if (interaction === 'select') {
       cut = Number(e.target.dataset.cut ?? -1)
@@ -1257,7 +1380,10 @@ for (const el of [canvas, flat]) {
     } else if (old.next) change(() => setCuts(selected().cuts.map((c, i) => (i === cut ? old.next : c))))
     else if (!old.moved && !old.pan && mode === 'model' && scene) {
       const r = canvas.getBoundingClientRect()
-      select(scene.pick(e.clientX - r.left, e.clientY - r.top) || null)
+      const hit = scene.pick(e.clientX - r.left, e.clientY - r.top)
+      const wheel = parts.find((q) => q.id === hit)?.wheel
+      if (wheel !== undefined && !exploding) action('wheel:' + wheel)
+      else select(hit || null)
     } else if (old.moved) {
       controls()
       draw()

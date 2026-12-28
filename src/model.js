@@ -1,4 +1,5 @@
 import C from 'clipper-lib'
+import { counterDefaults, counterParts } from './counter.js'
 
 // Millimetres in the editor. Integer micrometres inside Clipper.
 const S = 1000
@@ -116,6 +117,7 @@ export function preset(type = 'tray') {
     sheetW: 600,
     sheetH: 400,
   }
+  if (type === 'counter') Object.assign(p, counterDefaults())
   if (type === 'box') Object.assign(p, { name: 'Шкатулка', cols: 0, rows: 0, lid: true, handle: false })
   if (type === 'shelf')
     Object.assign(p, { name: 'Стеллаж', w: 270, h: 210, d: 100, cols: 1, rows: 2, handle: false })
@@ -156,7 +158,9 @@ export function partsOf(p) {
   const { w, h, d, t } = p,
     list = []
   const add = (...args) => list.push(panel(...args))
-  if (p.type === 'hinge') {
+  if (p.type === 'counter') {
+    list.push(...counterParts(p, panel, rounded))
+  } else if (p.type === 'hinge') {
     // The pivot sits in the 26 mm gap between leaves. The pin is purchased stock.
     add('fixed', 'Нижняя створка', 1, [0, 0, 0], w, d)
     add('leaf', 'Подвижная створка', 1, [0, 0, d + 26], w, d, { moving: true })
@@ -243,6 +247,7 @@ export function snap(part, edge, t, id) {
   return panel(id, names[axis], axis, pos, dims[a], dims[b], { anchor: { parent: part.id, edge } })
 }
 function joint(a, b, p) {
+  if (a.counter && b.counter) return
   if (!!a.pivot !== !!b.pivot) return
   const lo = a.pos.map((x, i) => Math.max(x, b.pos[i]))
   const hi = a.end.map((x, i) => Math.min(x, b.end[i]))
