@@ -518,6 +518,7 @@ input::-webkit-outer-spin-button {
   border-radius: 9px;
 }
 .segments button {
+  padding-inline: 4px;
   flex: 1;
   min-height: 30px;
   color: #636d77;
@@ -902,6 +903,8 @@ dialog a {
   filter: drop-shadow(0 3px 0 #966038);
 }
 .dialpad {
+  max-width: 98%;
+  overflow-x: auto;
   bottom: 17px;
   left: 50%;
   transform: translateX(-50%);
@@ -916,6 +919,28 @@ dialog a {
   min-width: 30px;
   border-radius: 6px;
   padding: 0 8px;
+}
+.radices {
+  display: flex;
+  gap: 3px;
+  color: var(--mute);
+  font-size: 11px;
+}
+.radices label {
+  min-width: 0;
+  max-width: 52px;
+  text-align: center;
+}
+.radices input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 1px;
+  margin-top: 4px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 13px;
 }
 .numeral:hover {
   background: #bd4b16;

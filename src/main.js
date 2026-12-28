@@ -1,6 +1,6 @@
 import './style.css'
 import { dragDelta, place, handlePoints } from './drag.js'
-import { counterSize } from './counter.js'
+import { counterSize, weight, readings, scales } from './counter.js'
 import notices from '../THIRD_PARTY.txt?raw'
 import license from '../LICENSE?raw'
 import {
@@ -323,11 +323,32 @@ function counterSettings() {
   return (
     block(
       'Счётчик',
-      seg([
-        ['digits:2', '00 – 99', p.digits === 2],
-        ['digits:3', '000 – 999', p.digits === 3],
-      ]) +
-        field('Показание', 'value', p.value, 0, 10 ** p.digits - 1, 1, '') +
+      '<small>Количество дисков</small>' +
+        seg(
+          Array.from({ length: 7 }, (_, i) => ['digits:' + (i + 1), String(i + 1), p.digits === i + 1]),
+        ) +
+        '<small>Цифр на каждом диске · от 2 до 10</small><div class="radices">' +
+        scales(p)
+          .map(
+            (n, i) =>
+              `<label>№${i + 1}<input aria-label="Цифр на диске ${i + 1}" data-key="scale.${i}" type="number" min="2" max="10" step="1" value="${n}"></label>`,
+          )
+          .join('') +
+        '</div>' +
+        field(
+          scales(p).every((n) => n === 10) ? 'Показание' : 'Шаг от нуля',
+          'value',
+          p.value,
+          0,
+          weight(p) - 1,
+          1,
+          '',
+        ) +
+        '<small>На дисках · ' +
+        readings(p).join('  ') +
+        '　/　комбинаций · ' +
+        weight(p) +
+        '</small>' +
         `<select aria-label="Рисунок" data-key="design">${themes.map(([key, title]) => `<option value="${key}" ${p.design === key ? 'selected' : ''}>${title}</option>`).join('')}</select>
         <select aria-label="Форма корпуса" data-key="shell">${[
           ['round', 'Скруглённый корпус'],
@@ -357,8 +378,8 @@ function counterGuide() {
   modal(
     'Сборка счётчика',
     `<p><b>1. Гравировка.</b> Выполните синие линии ENGRAVE на лицевой стороне и дисках, затем красные контуры CUT. Заднюю панель оставьте без рисунка.</p>
-    <p><b>2. Оси.</b> Подготовьте ${p.digits} разъёмные оси с гладким стержнем Ø ${p.axle} мм. Отверстия в крышках Ø ${round(p.axle + 0.15)} мм, в дисках Ø ${round(p.axle + 0.45)} мм.</p>
-    <p><b>3. Порядок слоёв.</b> Задняя панель → диски цифрами вверх в том же порядке, что на раскрое → лицевая панель. ${p.digits === 2 ? 'Выставьте нули к центру.' : 'Выставьте нули вверх.'}</p>
+    <p><b>2. Оси.</b> Разъёмные оси · ${p.digits} шт. с гладким стержнем Ø ${p.axle} мм. Отверстия в крышках Ø ${round(p.axle + 0.15)} мм, в дисках Ø ${round(p.axle + 0.45)} мм.</p>
+    <p><b>3. Порядок слоёв.</b> Задняя панель → диски цифрами вверх слева направо по шкалам (число цифр — ${scales(p).join(', ')}) → лицевая панель. ${p.digits === 2 ? 'Выставьте нули к центру.' : 'Выставьте нули вверх.'}</p>
     <p>Оставьте между головками осей ${round(3 * p.t + p.gap)} мм для трёх слоёв и зазора ${p.gap} мм. Подберите длину по реальной толщине. Проверьте, что диски вращаются без заедания, и отрегулируйте трение.</p>
     <small>Оси и шайбы приобретаются отдельно. Каждый разряд вращается вручную. Шагового фиксатора и автоматического переноса разрядов нет.</small>`,
   )
@@ -550,7 +571,13 @@ function controls() {
     `<div class="float zoom">${tool('out', Minus, 'Уменьшить')}<span id="percent">${Math.round((model ? view.zoom : zoom2) * 100)}%</span>${tool('in', Plus, 'Увеличить') + sep + tool('fit', Maximize2, 'Вписать · F')}</div>
    ${model ? `<svg class="axis" width="82" height="82" viewBox="-41 -41 82 82">${axes.map(([x, y, c, s]) => `<path d="M0 0L${x * 25} ${y * 25}" stroke="${c}" stroke-width="2.3" stroke-linecap="round"/><text x="${x * 34}" y="${y * 34 + 4}" fill="${c}" text-anchor="middle">${s}</text>`).join('')}<circle r="3.5" fill="#656e77"/></svg>` : ''}
    ${model && exploding ? `<label class="float spread">Разнос<input id="spread" type="range" value="${view.spread * 100}" min="0" max="120"></label>` : ''}
-   ${model && !exploding && p.type === 'counter' ? `<div class="float dialpad">${tool('step:-1', Minus, 'Уменьшить показание')}${[...String(p.value).padStart(p.digits, '0')].map((d, i) => btn('wheel:' + i, null, d, 'numeral', 'Повернуть диск ' + (i + 1))).join('')}${tool('step:1', Plus, 'Увеличить показание')}</div>` : ''}
+   ${
+     model && !exploding && p.type === 'counter'
+       ? `<div class="float dialpad">${tool('step:-1', Minus, 'Уменьшить показание')}${readings(p)
+           .map((d, i) => btn('wheel:' + i, null, d, 'numeral', 'Повернуть диск ' + (i + 1)))
+           .join('')}${tool('step:1', Plus, 'Увеличить показание')}</div>`
+       : ''
+   }
    ${!model ? `<div class="float info">${shape ? (['path', 'outline'].includes(interaction) ? btn('finish', Check, 'Замкнуть · ' + draft.length, 'primary') : btn('editName', Pencil, esc(selected().name))) : btn('prev', null, '‹', '', 'Назад', !sheet) + 'Лист ' + (sheet + 1) + ' / ' + sheets.length + btn('next', null, '›', '', 'Вперёд', sheet + 1 >= sheets.length)}</div>` : ''}`
 }
 function status() {
@@ -833,7 +860,7 @@ function action(code) {
       modal(
         'Шаблоны',
         '<small>Шаблон заменит сборку. Вернуться можно через отмену.</small>' +
-          entry('counters', Dices, 'Счётчик', 'Два или три диска, гравировка и окошки') +
+          entry('counters', Dices, 'Счётчик', 'От 1 до 7 дисков, гравировка и окошки') +
           entry('preset:tray', Grid2X2, 'Органайзер', 'Ручки и съёмные перегородки') +
           entry('preset:box', Box, 'Шкатулка', 'Шесть панелей с шипами') +
           entry('preset:shelf', LayoutGrid, 'Стеллаж', 'Полки и вертикальные секции') +
@@ -870,24 +897,27 @@ function action(code) {
         'Новый счётчик',
         '<small>Выберите оформление. Счётчик заменит текущую сборку. Ctrl+Z вернёт её.</small><div class="themes">' +
           themes.map(themeCard).join('') +
-          '</div><small>Два или три разряда, своя надпись и размер дисков. Сменить оформление можно и позже.</small>',
+          '</div><small>От 1 до 7 разрядов, своя надпись и размер дисков. Сменить оформление можно и позже.</small>',
       )
       break
     case 'assembly':
       counterGuide()
       break
     case 'wheel': {
-      const decimal = 10 ** (p.digits - 1 - Number(arg))
-      change(() => (p.value += (Math.floor(p.value / decimal) % 10 === 9 ? -9 : 1) * decimal))
+      const i = Number(arg),
+        base = scales(p)[i]
+      change(() => (p.value += (readings(p)[i] === base - 1 ? 1 - base : 1) * weight(p, i)))
       break
     }
     case 'step':
-      change(() => (p.value = (p.value + Number(arg) + 10 ** p.digits) % 10 ** p.digits))
+      change(() => (p.value = (p.value + Number(arg) + weight(p)) % weight(p)))
       break
     case 'digits':
       change(() => {
+        p.scales = [...Array(7).fill(10), ...scales(p)].slice(-Number(arg))
         p.digits = Number(arg)
-        p.value %= 10 ** p.digits
+        if (active?.startsWith('wheel') && Number(active.slice(5)) >= p.digits) active = 'face'
+        p.value %= weight(p)
       })
       break
     case 'counter':
@@ -1118,7 +1148,11 @@ document.addEventListener('change', (e) => {
   const [scope, k] = key.split('.'),
     q = selected()
   change(() => {
-    if (scope === 'q') {
+    if (scope === 'scale') {
+      p.scales = [...scales(p)]
+      p.scales[Number(k)] = value
+      p.value %= weight(p)
+    } else if (scope === 'q') {
       if (q.outline && ['w', 'h'].includes(k)) {
         const scale = value / q[k]
         override(active).outline = q.outline.map((g) =>

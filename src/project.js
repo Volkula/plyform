@@ -1,3 +1,4 @@
+import { weight } from './counter.js'
 import { preset } from './model.js'
 export function parseProject(text) {
   const p = JSON.parse(text)
@@ -81,17 +82,23 @@ export function parseProject(text) {
     p.version === 1 && ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge', 'counter'].includes(p.type),
   )
   if (p.type === 'counter') {
-    check([2, 3].includes(p.digits))
+    check(Number.isInteger(p.digits) && p.digits >= 1 && p.digits <= 7)
+    if (p.scales !== undefined)
+      check(
+        Array.isArray(p.scales) &&
+          p.scales.length === p.digits &&
+          p.scales.every((n) => Number.isInteger(n) && n >= 2 && n <= 10),
+      )
     check(Number.isInteger(p.value))
-    n(p.value, 0, 10 ** p.digits - 1)
+    n(p.value, 0, weight(p) - 1)
     n(p.diameter, 44, 76)
     n(p.axle, 2, 5)
     n(p.gap, 0.2, 2)
     check(['plain', 'dragon', 'crystals', 'compass'].includes(p.design))
-    check(['round','facet','scroll'].includes(p.shell))
+    check(['round', 'facet', 'scroll'].includes(p.shell))
     check(typeof p.grip === 'boolean' && typeof p.caption === 'string' && p.caption.length <= 20)
     for (const [id, change] of Object.entries(p.changes)) {
-      if (['face', 'rear', 'wheel0', 'wheel1', 'wheel2'].includes(id))
+      if (['face', 'rear'].includes(id) || /^wheel\d+$/.test(id))
         check(Object.keys(change).every((key) => key === 'hidden'))
     }
   }

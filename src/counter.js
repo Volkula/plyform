@@ -31,6 +31,13 @@ export const counterDefaults = () => ({
   caption: 'HP TRACKER',
   grip: true,
 })
+// Each wheel may have its own radix, e.g. [6,10,6,10] for a clock.
+export const scales = (p) => p.scales ?? Array(p.digits).fill(10)
+export const weight = (p, i = -1) =>
+  scales(p)
+    .slice(i + 1)
+    .reduce((a, b) => a * b, 1)
+export const readings = (p) => scales(p).map((n, i) => Math.floor(p.value / weight(p, i)) % n)
 export function counterSize(p) {
   const r = p.diameter / 2,
     k = r / 25,
@@ -254,23 +261,26 @@ export function counterParts(p, panel, rounded) {
   })
   const disks = centers.map(([x, y], i) => {
     const index = p.digits - i - 1
-    const value = Math.floor(p.value / 10 ** index) % 10
+    const value = readings(p)[i],
+      base = scales(p)[i]
     const origin = pair ? [r + (i ? -1 : 1) * 19 * k, r] : [r, r - 19 * k]
     const paths = [arc(r, r, 4.5 * k, 4.5 * k), arc(r, r, 11.6 * k, 11.6 * k)]
-    for (let num = 0; num < 10; num++) {
-      const a = (tau * num) / 10
+    for (let num = 0; num < base; num++) {
+      const a = (tau * num) / base
       const lines = lettering(String(num), ...origin, 5.9 * k)
       const direction = pair ? (i ? Math.PI : 0) : -Math.PI / 2
       lines.push([
-        polar(r, r, 12.8 * k, direction + tau / 20),
-        polar(r, r, 21.7 * k, direction + tau / 20),
+        polar(r, r, 12.8 * k, direction + tau / (2 * base)),
+        polar(r, r, 21.7 * k, direction + tau / (2 * base)),
       ])
       for (const line of lines) paths.push(line.map((pt) => rotatePoint(pt, r, r, a)))
     }
     const rim = seq(160, (j) => polar(r, r, r - (p.grip && j % 4 === 2 ? 0.95 * k : 0), (tau * j) / 160))
     return panel(
       'wheel' + i,
-      ['Единицы', 'Десятки', 'Сотни'][index],
+      scales(p).every((n) => n === 10) && index < 3
+        ? ['Единицы', 'Десятки', 'Сотни'][index]
+        : 'Диск ' + (i + 1) + ' · 0–' + (base - 1),
       1,
       [x - r, p.t + p.gap / 2, y - r],
       2 * r,
@@ -278,7 +288,7 @@ export function counterParts(p, panel, rounded) {
       {
         counter: true,
         wheel: i,
-        turn: (-value * tau) / 10,
+        turn: (-value * tau) / base,
         outline: [rim],
         cuts: [hole([r, r], p.axle + 0.45)],
         engrave: paths,
