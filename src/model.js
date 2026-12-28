@@ -405,6 +405,12 @@ function finish(q, p) {
   q.tool = offset(q.paths, p.kerf / 2)
   q.flatTool = flatten(q, q.tool)
   q.flatRisks = flatten(q, q.risks)
+  if (q.framed) {
+    const frames = [1.35, 2.2].flatMap((d) =>
+      offset(q.outline, (-d * p.diameter) / 50).map((g) => [...g, g[0]]),
+    )
+    q.engrave = clipArt([...frames, ...q.engrave], q.paths)
+  }
   if (q.kitPart && q.engrave?.length) q.engrave = clipArt(q.engrave, flatten(q, q.paths))
   q.originalMarks = q.engrave || []
   if (q.art?.length || q.hideMarks) {

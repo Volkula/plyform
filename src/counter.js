@@ -1,3 +1,4 @@
+import { classic, shapedSize } from './sculpt.js'
 import { lettering } from './lettering.js'
 
 const tau = Math.PI * 2
@@ -39,6 +40,7 @@ export const weight = (p, i = -1) =>
     .reduce((a, b) => a * b, 1)
 export const readings = (p) => scales(p).map((n, i) => Math.floor(p.value / weight(p, i)) % n)
 export function counterSize(p) {
+  if (!classic(p)) return shapedSize(p)
   const r = p.diameter / 2,
     k = r / 25,
     pair = p.digits === 2
@@ -189,7 +191,71 @@ function shell(p, geo, rounded, gap = 0) {
   return rounded(d, d, w - 2 * d, h - 2 * d, 13 * k - d)
 }
 export const motif = (id) => ({ dragon, crystals, compass })[id]()
+function heraldry(p, g, rounded) {
+  const { k, centers, windows, title } = g
+  const lines = lettering(p.caption, title[0], title[1], 3.65 * k, title[2])
+  for (const [i, [x, y]] of centers.entries()) {
+    const [u, v, w, h] = windows[i]
+    lines.push(closed(rounded(u - w / 2 - k, v - h / 2 - k, w + 2 * k, h + 2 * k, 2 * k)))
+    if (p.design === 'plain') continue
+    for (const line of motif(p.design))
+      lines.push(line.map(([a, b]) => [x + a * k * 0.69, y + b * k * 0.69]))
+    const a = g.slots[i][2]
+    for (const rad of [14, 22.7]) lines.push(arc(x, y, rad * k, rad * k, a + 0.46, a + tau - 0.46))
+    for (let j = 1; j < 16; j++) {
+      const angle = a + (j * tau) / 16
+      if (j === 1 || j === 15) continue
+      const r = (j % 2 ? 19 : 20.6) * k
+      lines.push(
+        closed([
+          polar(x, y, 15.2 * k, angle),
+          polar(x, y, 18 * k, angle - 0.11),
+          polar(x, y, r, angle),
+          polar(x, y, 18 * k, angle + 0.11),
+        ]),
+      )
+      if (j % 2 === 0) lines.push(arc(...polar(x, y, 21.6 * k, angle), 0.45 * k, 0.45 * k))
+    }
+  }
+  if (p.design !== 'plain') {
+    const cx = g.w / 2,
+      cy = g.h / 2
+    const central = Math.min(...centers.map(([x, y]) => Math.hypot(x - cx, y - cy) / k)) - 26
+    if (p.arrangement === 'ring' && central > 9) {
+      const scale = Math.min(1.8, central / 17)
+      for (const line of p.shell === 'cog' ? compass() : crystals())
+        lines.push(line.map(([x, y]) => [cx + x * scale * k, cy + y * scale * k]))
+      lines.push(arc(cx, cy, scale * 15 * k, scale * 15 * k))
+    }
+    if (p.shell === 'cat' || p.shell === 'crown') {
+      for (const s of [-1, 1])
+        for (let j = 0; j < 3; j++) {
+          const x = cx + s * (g.w / 2 - 10 * k)
+          lines.push([
+            [x - s * 7 * k, (19 + j * 1.8) * k],
+            [x, (10 + j * 2) * k],
+            [x + s * 2 * k, (20 + j * 1.8) * k],
+          ])
+        }
+    }
+    if (p.shell === 'bat')
+      for (const s of [-1, 1])
+        for (let i = 0; i < 4; i++)
+          lines.push(
+            poly(24, (t) => [
+              cx + s * (cx - (32 - 23 * t) * k),
+              (17 + i * 5 + 6 * t * t - 8 * Math.sin(t * Math.PI)) * k,
+            ]),
+          )
+    if (p.shell === 'shield')
+      lines.push(
+        ...compass().map((line) => line.map(([x, y]) => [cx + x * 0.46 * k, g.h + (y * 0.46 - 12) * k])),
+      )
+  }
+  return lines
+}
 function decoration(p, geo, rounded) {
+  if (geo.slots) return heraldry(p, geo, rounded)
   const { w, h, centers, windows, k, pair } = geo
   const paths = []
   if (p.design !== 'plain') {
@@ -251,25 +317,43 @@ export function counterParts(p, panel, rounded) {
   }))
   const face = panel('face', 'Лицевая панель', 1, [0, 2 * p.t + p.gap, 0], w, h, {
     counter: true,
-    outline: [shell(p, geo, rounded)],
+    outline: [geo.outline || shell(p, geo, rounded)],
     cuts: [...bores, ...apertures],
     engrave: decoration(p, geo, rounded),
+    framed: !!geo.slots && p.design !== 'plain',
   })
   const back = panel('rear', 'Задняя панель', 1, [0, 0, 0], w, h, {
     counter: true,
-    outline: [shell(p, geo, rounded)],
-    cuts: bores,
+    outline: [geo.outline || shell(p, geo, rounded)],
+    cuts: geo.slots
+      ? [
+          ...bores,
+          ...centers.map(([x, y]) => ({
+            kind: 'slot',
+            x,
+            y: y + 14.5 * k,
+            w: 21 * k,
+            h: 11 * k,
+            auto: true,
+          })),
+        ]
+      : bores,
   })
   const disks = centers.map(([x, y], i) => {
     const index = p.digits - i - 1
     const value = readings(p)[i],
       base = scales(p)[i]
-    const origin = pair ? [r + (i ? -1 : 1) * 19 * k, r] : [r, r - 19 * k]
+    const origin = geo.slots
+      ? [r + windows[i][0] - x, r + windows[i][1] - y]
+      : pair
+        ? [r + (i ? -1 : 1) * 19 * k, r]
+        : [r, r - 19 * k]
     const paths = [arc(r, r, 4.5 * k, 4.5 * k), arc(r, r, 11.6 * k, 11.6 * k)]
+    if (geo.slots) paths.push(...lettering(String(i + 1), r, r + 8 * k, 3.8 * k))
     for (let num = 0; num < base; num++) {
       const a = (tau * num) / base
-      const lines = lettering(String(num), ...origin, 5.9 * k)
-      const direction = pair ? (i ? Math.PI : 0) : -Math.PI / 2
+      const lines = lettering(String(num), ...origin, (geo.slots ? 5.1 : 5.9) * k)
+      const direction = geo.slots ? geo.slots[i][2] : pair ? (i ? Math.PI : 0) : -Math.PI / 2
       lines.push([
         polar(r, r, 12.8 * k, direction + tau / (2 * base)),
         polar(r, r, 21.7 * k, direction + tau / (2 * base)),

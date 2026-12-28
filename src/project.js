@@ -1,4 +1,5 @@
 import { recipe, kitRange, crests } from './kits.js'
+import { arrangements, shells, collision } from './sculpt.js'
 import { weight } from './counter.js'
 import { preset } from './model.js'
 export function parseProject(text) {
@@ -148,7 +149,21 @@ export function parseProject(text) {
     n(p.axle, 2, 5)
     n(p.gap, 0.2, 2)
     check(['plain', 'dragon', 'crystals', 'compass'].includes(p.design))
-    check(['round', 'facet', 'scroll'].includes(p.shell))
+    check(typeof p.shell === 'string' && Object.hasOwn(shells, p.shell))
+    if (p.arrangement !== undefined)
+      check(typeof p.arrangement === 'string' && Object.hasOwn(arrangements, p.arrangement))
+    if (p.bands !== undefined) check([2, 3, 4].includes(p.bands))
+    if (p.arrangement === 'custom') {
+      check(Array.isArray(p.placements) && p.placements.length === p.digits)
+      for (const pt of p.placements) {
+        check(Array.isArray(pt) && pt.length === 4)
+        n(pt[0], -500, 500)
+        n(pt[1], -500, 500)
+        n(pt[2], -7, 7)
+        n(pt[3], 16, 18.5)
+      }
+      check(!collision(p.placements))
+    }
     check(typeof p.grip === 'boolean' && typeof p.caption === 'string' && p.caption.length <= 20)
     for (const [id, change] of Object.entries(p.changes)) {
       if (['face', 'rear'].includes(id) || /^wheel\d+$/.test(id))

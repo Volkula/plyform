@@ -1,4 +1,6 @@
 import './style.css'
+import { dialEditor, shellOptions } from './dial-editor.js'
+import { arrangements } from './sculpt.js'
 import { library } from './gallery.js'
 import { initiative } from './initiative.js'
 import { recipe, kitRange, isRack, team } from './kits.js'
@@ -334,7 +336,18 @@ function counterSettings() {
   return (
     block(
       'Счётчик',
-      '<small>Количество дисков</small>' +
+      btn('dialEditor', Grid2X2, 'Диски и окошки', 'full primary') +
+        `<label>Раскладка<select data-key="arrangement" aria-label="Раскладка">${Object.entries(
+          arrangements,
+        )
+          .filter(([id]) => id !== 'custom' || p.arrangement === 'custom')
+          .map(
+            ([id, title]) =>
+              `<option value="${id}" ${(p.arrangement || 'line') === id ? 'selected' : ''}>${title}</option>`,
+          )
+          .join('')}</select></label>` +
+        (p.arrangement === 'grid' ? field('Рядов', 'bands', p.bands || 2, 2, 4, 1, '') : '') +
+        '<small>Количество дисков</small>' +
         seg(
           Array.from({ length: 7 }, (_, i) => ['digits:' + (i + 1), String(i + 1), p.digits === i + 1]),
         ) +
@@ -361,16 +374,7 @@ function counterSettings() {
         weight(p) +
         '</small>' +
         `<select aria-label="Рисунок" data-key="design">${themes.map(([key, title]) => `<option value="${key}" ${p.design === key ? 'selected' : ''}>${title}</option>`).join('')}</select>
-        <select aria-label="Форма корпуса" data-key="shell">${[
-          ['round', 'Скруглённый корпус'],
-          ['facet', 'Скошенные углы'],
-          ['scroll', 'Волнистые края'],
-        ]
-          .map(
-            ([key, title]) =>
-              `<option value="${key}" ${p.shell === key ? 'selected' : ''}>${title}</option>`,
-          )
-          .join('')}</select>
+        <select aria-label="Форма корпуса" data-key="shell">${shellOptions(p)}</select>
      <label>Надпись<input aria-label="Надпись" data-key="caption" maxlength="20" placeholder="Без надписи" value="${esc(p.caption)}"></label>` +
         btn('assembly', BookOpen, 'Схема сборки', 'bordered full'),
     ) +
@@ -985,6 +989,16 @@ function action(code) {
           '</div><small>От 1 до 7 разрядов, своя надпись и размер дисков. Сменить оформление можно и позже.</small>',
       )
       break
+    case 'dialEditor':
+      dialEditor(p, (settings) =>
+        change(() => {
+          Object.assign(p, settings)
+          mode = 'model'
+          active = null
+          resetView()
+        }),
+      )
+      break
     case 'assembly':
       counterGuide()
       break
@@ -999,6 +1013,20 @@ function action(code) {
       break
     case 'digits':
       change(() => {
+        if (p.arrangement === 'custom' && p.digits !== Number(arg)) {
+          const delta = Number(arg) - p.digits
+          if (delta < 0) p.placements = p.placements.slice(0, Number(arg))
+          else
+            for (let i = 0; i < delta; i++) {
+              const right = p.placements.reduce((a, b) => (a[0] > b[0] ? a : b))
+              const left = p.placements.reduce((a, b) => (a[0] < b[0] ? a : b))
+              p.placements.push(
+                right[0] < 446
+                  ? [right[0] + 54, right[1], -Math.PI / 2, 18]
+                  : [left[0] - 54, left[1], -Math.PI / 2, 18],
+              )
+            }
+        }
         p.scales = [...Array(7).fill(10), ...scales(p)].slice(-Number(arg))
         p.digits = Number(arg)
         if (active?.startsWith('wheel') && Number(active.slice(5)) >= p.digits) active = 'face'
@@ -1235,7 +1263,10 @@ document.addEventListener('change', (e) => {
   const [scope, k] = key.split('.'),
     q = selected()
   change(() => {
-    if (scope === 'scale') {
+    if (key === 'arrangement') {
+      p.arrangement = value
+      delete p.placements
+    } else if (scope === 'scale') {
       p.scales = [...scales(p)]
       p.scales[Number(k)] = value
       p.value %= weight(p)

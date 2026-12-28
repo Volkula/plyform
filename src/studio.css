@@ -3,6 +3,20 @@
   max-height: 94dvh;
   overflow: auto;
 }
+.dialMap [data-disk] {
+  cursor: move;
+  user-select: none;
+}
+.dialMap [data-window] {
+  cursor: grab;
+}
+.dialMap [data-window]:active {
+  cursor: grabbing;
+}
+.dialMap text {
+  pointer-events: none;
+  font-weight: 800;
+}
 .turnControl b {
   max-width: 180px;
   white-space: nowrap;

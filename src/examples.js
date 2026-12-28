@@ -1,7 +1,19 @@
 import { preset } from './model.js'
 import { kits, recipe, emblem } from './kits.js'
 const examples = kits.map((k) => ({ ...k, type: 'kit' }))
-for (const [id, name, caption, digits, design, shell, value, scales] of [
+for (const [id, name, caption, digits, design, shell, value, scales, arrangement, bands] of [
+  ['lotus', 'Лотос судьбы', 'СУДЬБА', 3, 'crystals', 'bloom', 357, undefined, 'ring'],
+  ['paws', 'Трилистник · HP', 'ЖИЗНЬ', 3, 'dragon', 'paw', 125, undefined, 'ring'],
+  ['spirit', 'Кошачий дух', 'ДЕВЯТЬ ЖИЗНЕЙ', 2, 'dragon', 'cat', 9],
+  ['watch', 'Часовой механизм', 'ВРЕМЯ', 6, 'compass', 'cog', 54423, [3, 10, 6, 10, 6, 10], 'ring'],
+  ['regent', 'Королевская казна', 'КОРОНА', 4, 'crystals', 'crown', 3066, undefined, 'grid'],
+  ['wings', 'Ночной страж', 'СУМЕРКИ', 2, 'dragon', 'bat', 46],
+  ['castle', 'Оборона крепости', 'ОСАДА', 6, 'compass', 'citadel', 70002, undefined, 'grid', 3],
+  ['honour', 'Герб рыцаря', 'ЧЕСТЬ', 3, 'dragon', 'shield', 147, undefined, 'grid'],
+  ['beetle', 'Амулет скарабея', 'СОЛНЦЕ', 4, 'crystals', 'scarab', 3312, undefined, 'ring'],
+  ['aurora', 'Северная дуга', 'СЕВЕР', 5, 'compass', 'paw', 38721, undefined, 'arc'],
+  ['hive', 'Семь печатей', 'ПЕЧАТЬ', 7, 'crystals', 'bloom', 560422, undefined, 'ring'],
+  ['wisp', 'Лесной огонёк', 'МАНА', 1, 'compass', 'bloom', 7],
   ['hp', 'Глаз дракона · HP', 'ЖИЗНЬ', 2, 'dragon', 'round', 46],
   ['mana', 'Кристаллы · мана', 'МАНА', 3, 'crystals', 'facet', 128],
   ['clock', 'Время · ММ СС', 'МИНУТЫ / СЕКУНДЫ', 4, 'compass', 'round', 745, [6, 10, 6, 10]],
@@ -21,7 +33,7 @@ for (const [id, name, caption, digits, design, shell, value, scales] of [
     category: 'Счётчики',
     type: 'counter',
     tip: 'Понадобятся оси и шайбы. Поворачивайте диски нажатием на цифры. В генераторе можно изменить количество дисков и шкалу каждого.',
-    params: { caption, digits, design, shell, value, scales },
+    params: { caption, digits, design, shell, value, scales, arrangement, bands },
   })
 for (const [id, name, type, w, d, h, cols, rows, handle = false] of [
   ['mimic', 'Сундук-мимик', 'box', 145, 92, 80, 0, 0],
@@ -55,9 +67,16 @@ for (const [id, name, type, w, d, h, cols, rows, handle = false] of [
             : 'Сначала соберите внутреннюю решётку, затем установите стенки и основание. Проверьте посадку на образце.',
   })
 const picks = [
+  'paws',
+  'order',
+  'wings',
+  'lotus',
+  'watch',
+  'regent',
+  'castle',
+  'aurora',
   'honey',
   'hp',
-  'order',
   'night',
   'mimic',
   'blade',
