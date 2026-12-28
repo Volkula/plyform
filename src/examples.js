@@ -1,3 +1,4 @@
+import { scalesLibrary } from './scale-examples.js'
 import { preset } from './model.js'
 import { kits, recipe, emblem } from './kits.js'
 const examples = kits.map((k) => ({ ...k, type: 'kit' }))
@@ -66,7 +67,11 @@ for (const [id, name, type, w, d, h, cols, rows, handle = false] of [
             ? 'Соберите стенки на шипах. Крышка входит в верхние пазы, петля не предусмотрена.'
             : 'Сначала соберите внутреннюю решётку, затем установите стенки и основание. Проверьте посадку на образце.',
   })
+examples.push(...scalesLibrary)
 const picks = [
+  'alchemy',
+  'forecast',
+  'cipher',
   'paws',
   'order',
   'cathedral',

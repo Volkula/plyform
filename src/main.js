@@ -1634,11 +1634,11 @@ update()
 // These entry points stage a draft. Opening a link must never overwrite the saved assembly.
 const launch = new URLSearchParams(window.location.search).get('tool')
 if (launch === 'initiative' || launch === 'library') action(launch)
-if (launch === 'dials') {
-  if (p.type === 'counter') action('dialEditor')
+if (launch === 'dials' || ['alchemy', 'forecast', 'cipher'].includes(launch)) {
+  if (p.type === 'counter' && launch === 'dials') action('dialEditor')
   else {
     const sample = {
-      ...example('paws', p.t),
+      ...example(launch === 'dials' ? 'paws' : launch, p.t),
       kerf: p.kerf,
       fit: p.fit,
       sheetW: p.sheetW,
