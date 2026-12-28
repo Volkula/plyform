@@ -1,4 +1,4 @@
-import { recipe, kitRange } from './kits.js'
+import { recipe, kitRange, crests } from './kits.js'
 import { weight } from './counter.js'
 import { preset } from './model.js'
 export function parseProject(text) {
@@ -115,6 +115,24 @@ export function parseProject(text) {
     n(p.depth, 3, 50)
     const [lo, hi] = kitRange(k)
     n(p.unit, lo, hi)
+    if (k.kind === 'rack') {
+      if (p.turn !== undefined) check(Number.isInteger(p.turn) && p.turn >= 0 && p.turn < p.count)
+      if (p.team !== undefined) {
+        check(
+          Array.isArray(p.team) &&
+            p.team.length === p.count &&
+            new Set(p.team.map((a) => a.id)).size === p.count,
+        )
+        for (const member of p.team) {
+          check(Number.isInteger(member.id) && member.id >= 0 && member.id < 16)
+          check(
+            typeof member.name === 'string' &&
+              member.name.length <= 22 &&
+              Object.hasOwn(crests, member.icon),
+          )
+        }
+      }
+    }
   }
   if (p.type === 'counter') {
     check(Number.isInteger(p.digits) && p.digits >= 1 && p.digits <= 7)

@@ -1,6 +1,7 @@
 import './style.css'
 import { library } from './gallery.js'
-import { recipe, kitRange } from './kits.js'
+import { initiative } from './initiative.js'
+import { recipe, kitRange, isRack, team } from './kits.js'
 import { camera } from './preview.js'
 import { preview, vectorPreview } from './preview.js'
 import { studio, engraving } from './studio.js'
@@ -10,6 +11,7 @@ import notices from '../THIRD_PARTY.txt?raw'
 import license from '../LICENSE?raw'
 import {
   Box,
+  ListOrdered,
   Dices,
   Layers,
   Settings2,
@@ -282,6 +284,7 @@ function pieceIcon(q) {
 function sidebar() {
   tree.innerHTML = `<div class="block">
   ${head('<div class="row">Детали <span class="count">' + parts.length + '</span></div>', btn('tree', X, '', 'mobile tree', 'Закрыть'))}
+  ${btn('initiative', ListOrdered, 'Трекер инициативы', 'full bordered createCounter')}
   <div><div class="item root ${active ? '' : 'active'}">${btn('root', Box, 'Вся сборка', 'pick')}</div>
   <div class="treeList">${parts
     .map(
@@ -434,10 +437,12 @@ function properties() {
               round(Math.ceil(p.depth / p.t) * p.t) +
               ' мм</small>'
             : '') +
-          (!['vault', 'socket'].includes(k.kind) || ['blade', 'pocket', 'wand'].includes(k.id)
-            ? field(k.kind === 'vault' ? 'Гнёзда' : 'Количество', 'count', p.count, 1, 16, 1, 'шт')
-            : '') +
-          (k.kind !== 'scenery'
+          (k.kind === 'rack'
+            ? btn('initiative', ListOrdered, 'Состав и очередь', 'primary full')
+            : !['vault', 'socket'].includes(k.kind) || ['blade', 'pocket', 'wand'].includes(k.id)
+              ? field(k.kind === 'vault' ? 'Гнёзда' : 'Количество', 'count', p.count, 1, 16, 1, 'шт')
+              : '') +
+          (!['scenery', 'rack'].includes(k.kind)
             ? `<label>Надпись<input data-key="caption" maxlength="100" value="${esc(p.caption)}"></label>`
             : '') +
           '<small>' +
@@ -632,6 +637,7 @@ function controls() {
            .join('')}${tool('step:1', Plus, 'Увеличить показание')}</div>`
        : ''
    }
+   ${model && !exploding && isRack(p) ? `<div class="float dialpad turnControl">${btn('advance:-1', null, '‹', '', 'Предыдущий ход')}<b>Ход ${(p.turn || 0) + 1} · ${esc(team(p)[p.turn || 0].name)}</b>${btn('advance:1', null, '›', '', 'Следующий ход')}</div>` : ''}
    ${!model ? `<div class="float info">${shape ? (['path', 'outline'].includes(interaction) ? btn('finish', Check, 'Замкнуть · ' + draft.length, 'primary') : btn('editName', Pencil, esc(selected().name))) : btn('prev', null, '‹', '', 'Назад', !sheet) + 'Лист ' + (sheet + 1) + ' / ' + sheets.length + btn('next', null, '›', '', 'Вперёд', sheet + 1 >= sheets.length)}</div>` : ''}`
 }
 function status() {
@@ -675,7 +681,7 @@ function draw(fast = false) {
     preview?.items || items,
     p,
     { ...view, moving: !!preview },
-    picked?.id,
+    picked?.id ?? (isRack(p) ? 'piece' + team(p)[p.turn || 0].id : null),
     ratio,
     fast,
     toolbarWidth,
@@ -924,6 +930,12 @@ function action(code) {
         'Шаблоны',
         '<small>Шаблон заменит сборку. Вернуться можно через отмену.</small>' +
           entry('library', LayoutGrid, 'Библиотека проектов', '3D-превью · фанера 3 и 4 мм') +
+          entry(
+            'initiative',
+            ListOrdered,
+            'Трекер инициативы',
+            'Таблички с именами, гербы, очередь ходов',
+          ) +
           entry('counters', Dices, 'Счётчик', 'От 1 до 7 дисков, гравировка и окошки') +
           entry('preset:tray', Grid2X2, 'Органайзер', 'Ручки и съёмные перегородки') +
           entry('preset:box', Box, 'Шкатулка', 'Шесть панелей с шипами') +
@@ -955,6 +967,15 @@ function action(code) {
             .join('') || '<p>Тонких перемычек не обнаружено.</p>') +
           '<small>Геометрическая оценка ширины материала. Нагрузка, направление волокон, дефекты фанеры и прочность соединений не моделируются.</small>',
       )
+      break
+    case 'initiative':
+      initiative(p, openProject)
+      break
+    case 'advance':
+      change(() => {
+        p.turn = ((p.turn || 0) + Number(arg) + p.count) % p.count
+        active = null
+      })
       break
     case 'counters':
       modal(

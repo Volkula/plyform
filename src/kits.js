@@ -25,12 +25,12 @@ family(
 family(
   'rack',
   'Мастер',
-  'Поставьте таблички язычками в пазы. Переставляйте их по порядку хода. Подписи разделяйте пробелами, остальные места нумеруются автоматически.',
+  'Поставьте таблички язычками в пазы. Переставляйте их по порядку хода. Имена, гербы и порядок меняются в разделе «Трекер инициативы».',
   [
-    ['order', 'Инициатива · герои', 'МАГ ВОР БАРД ДРУИД РЫЦАРЬ', 5],
-    ['enemy', 'Отряд противников', '', 10],
+    ['order', 'Трекер инициативы · герои', 'МАГ ВОР БАРД ДРУИД РЫЦАРЬ', 5],
+    ['enemy', 'Инициатива · противники', '', 10],
     ['turn', 'Фазы хода', 'СТАРТ ХОД БОЙ ИТОГ', 4],
-    ['guild', 'Гильдии', 'ЛУНА СВЕТ ТЕНЬ МИР МЕЧ ЛЕС', 6],
+    ['guild', 'Инициатива · гильдии', 'ЛУНА СВЕТ ТЕНЬ МИР МЕЧ ЛЕС', 6],
   ],
 )
 family(
@@ -114,6 +114,27 @@ export const kitRange = (k) =>
     rack: [20, 48],
     pawn: [25, 72],
   })[k.kind]
+export const isRack = (p) => p.type === 'kit' && recipe(p.kit)?.kind === 'rack'
+export const crests = {
+  star: 'Звезда',
+  shield: 'Щит',
+  gem: 'Камень',
+  ghost: 'Тень',
+  heart: 'Сердце',
+  orbit: 'Компас',
+  night: 'Дракон',
+}
+export function team(p) {
+  const names = p.caption.trim().split(/\s+/)
+  return (
+    p.team ??
+    Array.from({ length: p.count }, (_, id) => ({
+      id,
+      name: names[id] || String(id + 1),
+      icon: p.kit === 'enemy' ? 'ghost' : Object.keys(crests)[id % 7],
+    }))
+  )
+}
 export const recipe = (id) => kits.find((k) => k.id === id)
 const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i))
 const loop = (g) => [...g, g[0]]
@@ -407,21 +428,20 @@ export function kitParts(p, panel, rounded) {
         u *
         ({ ridge: 0.56, ruin: 0.75, fence: 0.56, slime: 0.83, gate: 0.9, obelisk: 2, pine: 1.55 }[id] ||
           1.36)
-      const path = profiles[id] || profiles.banner
+      const member = rack ? team(p)[i] : null
+      const path =
+        rack && p.kit === 'order'
+          ? [profiles.banner, profiles.turn, profiles.guild, profiles.notch][member.id % 4]
+          : profiles[id] || profiles.banner
       const outline = path.map(([a, b]) => [a * u, t + b * h])
       outline.push([(u + tab) / 2, t], [(u + tab) / 2, 0], [(u - tab) / 2, 0], [(u - tab) / 2, t])
       const cuts = [],
         marks = []
       if (rack || pawn) {
         marks.push(
-          ...emblem(
-            rack ? (id === 'enemy' ? 'ghost' : 'star') : id,
-            u / 2,
-            h * (id === 'mage' ? 0.57 : 0.46),
-            u * 0.21,
-          ),
+          ...emblem(rack ? member.icon : id, u / 2, h * (id === 'mage' ? 0.57 : 0.46), u * 0.21),
         )
-        marks.push(...lettering(label(i), u / 2, h * 0.78, u * 0.14, u * 0.63))
+        marks.push(...lettering(rack ? member.name : label(i), u / 2, h * 0.78, u * 0.14, u * 0.63))
       } else if (['tower', 'gate', 'ruin', 'chapel'].includes(id)) {
         const n = id === 'ruin' ? 2 : 3
         for (let j = 0; j < n; j++)
@@ -462,11 +482,19 @@ export function kitParts(p, panel, rounded) {
             [u * 0.07, h * s],
             [u * 0.93, h * s],
           ])
-      add('piece' + i, 'Силуэт ' + (i + 1), 2, [x + 3, 0, (d - t) / 2], u, h + t, {
-        outline: [outline],
-        cuts,
-        engrave: marks,
-      })
+      add(
+        'piece' + (member?.id ?? i),
+        rack ? 'Ход ' + (i + 1) + ' · ' + member.name : 'Силуэт ' + (i + 1),
+        2,
+        [x + 3, 0, (d - t) / 2],
+        u,
+        h + t,
+        {
+          outline: [outline],
+          cuts,
+          engrave: marks,
+        },
+      )
     }
   }
   return list
@@ -474,6 +502,30 @@ export function kitParts(p, panel, rounded) {
 
 // Profiles run from left to right along the upper edge, Y up from the shoulder.
 const profiles = {
+  guild: [
+    [0, 0],
+    [0, 1],
+    [0.17, 1],
+    [0.17, 0.83],
+    [0.38, 0.83],
+    [0.38, 1],
+    [0.62, 1],
+    [0.62, 0.83],
+    [0.83, 0.83],
+    [0.83, 1],
+    [1, 1],
+    [1, 0],
+  ],
+  notch: [
+    [0, 0],
+    [0, 0.88],
+    [0.2, 0.8],
+    [0.45, 1],
+    [0.55, 1],
+    [0.8, 0.8],
+    [1, 0.88],
+    [1, 0],
+  ],
   banner: [
     [0, 0],
     [0, 0.8],
