@@ -1,0 +1,52 @@
+import { zipSync, strToU8 } from 'three/addons/libs/fflate.module.js'
+import { svg, dxf } from './io.js'
+import { countMagnets, connections, location, segments, borders, surfaces } from './board.js'
+
+export function exportPack(p, sheets) {
+  if (!sheets.length) throw Error('Сначала настройте листы раскроя')
+  const files = { 'project.json': strToU8(JSON.stringify(p, null, 2)) }
+  const notes = [
+    p.name,
+    `Фанера ${p.t} мм · ${sheets.length} л. ${p.sheetW} × ${p.sheetH} мм`,
+    `Ширина реза ${p.kerf} мм уже учтена. Сначала ENGRAVE, затем CUT. Для каждого листа используйте один формат.`,
+    '',
+  ]
+  if (p.type === 'dungeon') {
+    const b = p.board
+    notes.push(
+      `Плиток ${b.tiles.length}, стыков в плане ${connections(b)}, клетка ${b.cell} мм, модуль ${2 * b.cell} мм.`,
+    )
+    if (b.magnets)
+      notes.push(
+        `На все грани ${countMagnets(b)} магнитов ${b.block} × ${p.t >= 3 ? 3 : 2} × ${b.depth} мм. Метка N или S обозначает полюс, обращённый наружу. Проверьте пробную пару перед склейкой.`,
+      )
+    notes.push('Стороны в порядке север, восток, юг, запад.')
+    for (const c of b.tiles.slice().sort((a, b) => a.l - b.l || a.z - b.z || a.x - b.x)) {
+      notes.push(
+        `${location(c)} · ${surfaces[c.kind]}${c.kind === 'stairs' ? ' ' + '↑→↓←'[c.rot] : ''} · ${segments(
+          b,
+          c,
+        )
+          .map((s) => borders[s] || '—')
+          .join(' / ')}`,
+      )
+    }
+  }
+  for (const m of p.magnetPairs || [])
+    notes.push(`Магнит Ø ${m.diameter} мм · ${m.base ? 2 : 1} шт. · ${m.part} ${m.base}`)
+  sheets.forEach((sheet, i) => {
+    const name = 'sheet-' + String(i + 1).padStart(3, '0')
+    files[name + '.svg'] = strToU8(svg(sheet, p.sheetW, p.sheetH))
+    files[name + '.dxf'] = strToU8(dxf(sheet, p.sheetW, p.sheetH))
+    notes.push(
+      '',
+      name,
+      ...sheet.map(
+        ({ q, x, y }) =>
+          `${q.name} · ${q.id} · X ${x} Y ${y} мм${q.warnings.length ? ' · ' + q.warnings.join(', ') : ''}`,
+      ),
+    )
+  })
+  files['parts.txt'] = strToU8(notes.join('\r\n'))
+  return zipSync(files, { level: 5 })
+}

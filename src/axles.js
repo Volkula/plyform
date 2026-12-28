@@ -33,6 +33,38 @@ export function mountAxles(parts, p, basis) {
     moving.journal = { ...a, index, loc, length }
   }
 }
+export function mountMagnets(parts, p, basis) {
+  for (const [index, m] of (p.magnetPairs || []).entries()) {
+    const a = parts.find((q) => q.id === m.part),
+      b = m.base && parts.find((q) => q.id === m.base)
+    if (
+      !canPivot(a) ||
+      a.journal ||
+      (m.base &&
+        (!canPivot(b) ||
+          b.journal ||
+          a.axis !== b.axis ||
+          Math.abs(a.pos[a.axis] - b.pos[a.axis]) < p.t - 0.001))
+    )
+      throw Error('Для магнитов нужны плоские параллельные детали в разных слоях')
+    const [u, v] = basis[a.axis]
+    for (const q of b ? [a, b] : [a]) {
+      const w = m.diameter + m.gap
+      q.cuts = [
+        ...q.cuts,
+        {
+          kind: 'circle',
+          x: a.pos[u] + m.x - q.pos[u],
+          y: a.pos[v] + m.y - q.pos[v],
+          w,
+          h: w,
+          auto: true,
+          magnet: index,
+        },
+      ]
+    }
+  }
+}
 export function rods(parts, p, basis) {
   const rods = []
   function add(q, point, d, length) {

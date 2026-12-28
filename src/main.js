@@ -1,3 +1,4 @@
+import { exportPack } from './export-pack.js'
 import { dungeonEditor } from './board-editor.js'
 import { rooms } from './rooms.js'
 import { countMagnets, connections } from './board.js'
@@ -629,6 +630,25 @@ function properties() {
       html += block('Проверка', q.warnings.map((s) => `<div class="warn">${s}</div>`).join(''))
     html += block('', btn('root', Settings2, 'Параметры сборки', 'bordered full'))
   }
+  if (mode === 'model' && canPivot(q) && !q.journal) {
+    const pairs = (p.magnetPairs || [])
+      .map((m, i) =>
+        m.part === q.id || m.base === q.id
+          ? btn(
+              'socket:' + i,
+              Magnet,
+              'Ø ' + m.diameter + ' мм · ' + (m.base ? 'Пара' : 'Гнездо') + ' ' + (i + 1),
+              'bordered full',
+            )
+          : '',
+      )
+      .join('')
+    html =
+      block(
+        'Магнитные соединения',
+        btn('socket:-1', Magnet, 'Добавить магнит', 'bordered full') + pairs,
+      ) + html
+  }
   if (mode === 'model' && canPivot(q) && !p.axles?.some((a) => a.base === q.id))
     html =
       block(
@@ -884,6 +904,9 @@ function openExport() {
             'DXF · вектор',
             'Лист ' + (sheet + 1) + ' из ' + sheets.length + ' · замкнутые полилинии',
           )) +
+      (!layoutError && sheets.length
+        ? entry('save:zip', Download, 'Все листы · ZIP', 'SVG и DXF, проект JSON и список деталей')
+        : '') +
       (sheets.length > 1
         ? entry('sheet', LayoutGrid, 'Выбрать лист', 'Для каждого листа сохраните отдельный файл')
         : '') +
@@ -905,6 +928,7 @@ function openExport() {
 }
 function download(ext) {
   if (!parts.length && ext !== 'json') throw Error('Добавьте деталь')
+  if (ext === 'zip') return saveFile(exportPack(p, sheets), p.name, ext)
   const vector = ['svg', 'dxf'].includes(ext)
   const data = vector
     ? (ext === 'svg' ? svg : dxf)(sheets[sheet], p.sheetW, p.sheetH)
@@ -942,6 +966,7 @@ function setCuts(cuts) {
 }
 function deleteCut() {
   if (!currentCut()) return
+  if (currentCut().magnet !== undefined) return notify('Магнит настраивается в параметрах детали')
   if (currentCut().axle !== undefined) return notify('Снимите ось в параметрах вращения')
   if (currentCut().auto && selected().kitPart) return notify('Вырез задан в параметрах сборки')
   if (currentCut().auto && p.type === 'hinge') return notify('Отверстие задаётся в параметрах петли')
@@ -1075,6 +1100,21 @@ function action(code) {
     q = selected()
   if (dialog.open) dialog.close()
   switch (a) {
+    case 'socket': {
+      const i = Number(arg),
+        owner = i < 0 ? q : parts.find((o) => o.id === p.magnetPairs[i].part)
+      pivotEditor(
+        p,
+        owner,
+        parts,
+        (pairs) =>
+          change(() => {
+            p.magnetPairs = pairs
+          }),
+        i,
+      )
+      break
+    }
     case 'pivot':
       pivotEditor(p, q, parts, (axles) =>
         change(() => {
@@ -1403,6 +1443,8 @@ function action(code) {
     case 'remove':
       if (q.counter) return notify('Диски и панели задаются в генераторе счётчика')
       change(() => {
+        if (p.magnetPairs)
+          p.magnetPairs = p.magnetPairs.filter((m) => m.part !== active && m.base !== active)
         if (p.axles) p.axles = p.axles.filter((a) => a.part !== active && a.base !== active)
         override(active).deleted = true
         active = null

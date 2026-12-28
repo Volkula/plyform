@@ -1,5 +1,5 @@
 import { dungeonParts } from './dungeon.js'
-import { mountAxles } from './axles.js'
+import { mountAxles, mountMagnets } from './axles.js'
 import C from 'clipper-lib'
 import { kitParts } from './kits.js'
 import { lettering } from './lettering.js'
@@ -388,21 +388,24 @@ function finish(q, p) {
   const base = q.outline || [rounded(0, 0, q.w, q.h, q.r)]
   const body = boolean(base, q.notches)
   const holes = q.cuts.map(cutPath)
-  if (q.cuts.some((c) => c.axle !== undefined)) {
+  const mountingHole = (c) => c.axle !== undefined || c.magnet !== undefined
+  if (q.cuts.some(mountingHole)) {
     const material = body.filter((path) => area(path) > 0)
     const discs = [
       ...body.filter((path) => area(path) < 0),
-      ...holes.filter((_, i) => q.cuts[i].axle === undefined),
+      ...holes.filter((_, i) => !mountingHole(q.cuts[i])),
     ]
     q.cuts.forEach((c, i) => {
-      if (c.axle === undefined) return
+      if (!mountingHole(c)) return
       const hole = holes[i],
         rim = offset([hole], 0.05)
       if (
         boolean(rim, material).length ||
         (discs.length && boolean(rim, discs, C.ClipType.ctIntersection).length)
       )
-        throw Error('Ось вне материала или на вырезе · ' + q.name)
+        throw Error(
+          (c.magnet === undefined ? 'Ось' : 'Магнит') + ' вне материала или на вырезе · ' + q.name,
+        )
       discs.push(hole)
     })
   }
@@ -469,6 +472,7 @@ export function panelRisks(p) {
 export function compute(p) {
   const parts = partsOf(p)
   mountAxles(parts, p, basis)
+  mountMagnets(parts, p, basis)
   const loose = parts.filter((q) => !q.managed)
   loose.forEach((a, i) => loose.slice(i + 1).forEach((b) => joint(a, b, p)))
   for (const q of parts) finish(q, p)

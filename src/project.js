@@ -253,6 +253,17 @@ export function parseProject(text) {
   n(p.weak, 0.5, 12)
   n(p.sheetW, 50, 5000)
   n(p.sheetH, 50, 5000)
+  if (p.magnetPairs !== undefined) {
+    check(Array.isArray(p.magnetPairs) && p.magnetPairs.length <= 100)
+    for (const m of p.magnetPairs) {
+      id(m.part)
+      if (m.base !== '') id(m.base)
+      n(m.x, 0, 5000)
+      n(m.y, 0, 5000)
+      n(m.diameter, 2, 25)
+      n(m.gap, 0, 0.8)
+    }
+  }
   if (p.axles !== undefined) {
     check(Array.isArray(p.axles) && p.axles.length <= 100)
     const moving = new Set()
@@ -279,6 +290,6 @@ export function parseProject(text) {
     id(key)
     inspect(q, false)
   }
-  if (p.axles?.length) compute(p)
+  if (p.axles?.length || p.magnetPairs?.length) compute(p)
   return p
 }

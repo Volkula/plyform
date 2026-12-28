@@ -1,3 +1,6 @@
+import { unzipSync, strFromU8 } from 'three/addons/libs/fflate.module.js'
+import { exportPack } from '../src/export-pack.js'
+import { panel } from '../src/model.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -104,4 +107,29 @@ test('all scenario landing slots and edge plates survive JSON and sheet layouts'
     assert.equal(new Set(parts.map((q) => q.id)).size, parts.length)
     assert.equal(layout(parts, 600, 400).flat().length, parts.length)
   }
+})
+test('multi-sheet archive roundtrip with bill of materials', () => {
+  const p = example('fortress'),
+    sheets = layout(compute(p), 360, 250)
+  assert.ok(sheets.length > 1)
+  const archive = unzipSync(exportPack(p, sheets))
+  assert.equal(Object.keys(archive).length, 2 + 2 * sheets.length)
+  assert.deepEqual(parseProject(strFromU8(archive['project.json'])), p)
+  assert.match(strFromU8(archive['parts.txt']), /144 магнитов/)
+  assert.match(strFromU8(archive['sheet-001.svg']), /ENGRAVE/)
+})
+test('matching magnetic pockets move with the reference part and reject voids', () => {
+  const p = preset('blank')
+  p.extra = [
+    panel('lid', 'Крышка', 1, [0, 4, 6], 70, 60),
+    panel('base', 'Основание', 1, [0, 0, 0], 80, 80),
+  ]
+  p.magnetPairs = [{ part: 'lid', base: 'base', x: 14, y: 20, diameter: 6, gap: 0.12 }]
+  const [a, b] = compute(parseProject(JSON.stringify(p)))
+  assert.equal(a.cuts[0].w, 6.12)
+  assert.equal(b.cuts[0].y, 26)
+  p.extra[0].pos[0] = 12
+  assert.equal(compute(p)[1].cuts[0].x, 26)
+  p.magnetPairs[0].x = 1
+  assert.throws(() => compute(p), /Магнит вне/)
 })
