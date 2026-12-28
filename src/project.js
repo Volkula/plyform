@@ -1,3 +1,4 @@
+import { checkDetail } from './detail.js'
 import { edges } from './motion.js'
 import { validateBoard } from './board.js'
 import { validOutline } from './housing.js'
@@ -61,8 +62,13 @@ export function parseProject(text) {
           'hideMarks',
           'masks',
           'swing',
+          'fine',
         ].includes(k),
       )
+    if ('fine' in q) {
+      check(!extra)
+      checkDetail(q.fine, check, n)
+    }
     if (q.swing !== undefined && q.swing !== false) {
       const a = q.swing
       check(!extra && edges.includes(a?.edge))
@@ -255,7 +261,7 @@ export function parseProject(text) {
       if (['face', 'rear'].includes(id) || /^wheel\d+$/.test(id))
         check(
           Object.keys(change).every((key) =>
-            ['hidden', 'art', 'hideMarks', 'masks', 'swing'].includes(key),
+            ['hidden', 'art', 'hideMarks', 'masks', 'swing', 'fine'].includes(key),
           ),
         )
     }

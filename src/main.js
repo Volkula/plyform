@@ -1,3 +1,4 @@
+import { detailEditor } from './detail-editor.js'
 import { canSwing, dragAngle, poseParts } from './motion.js'
 import { edgeEditor } from './edge-editor.js'
 import { exportPack } from './export-pack.js'
@@ -574,8 +575,8 @@ function properties() {
           (interaction === 'path' ? btn('finish', Check, 'Замкнуть', 'bordered') : '') +
           (c
             ? c.auto
-              ? q.kitPart
-                ? btn('root', Settings2, 'Параметры шаблона', 'bordered')
+              ? q.kitPart || q.fine
+                ? btn('fine', Settings2, 'Размеры и вырезы', 'bordered')
                 : p.type === 'hinge'
                   ? field('Отверстие Ø', 'bore', p.bore, 1, 12)
                   : toggle('Ручки', 'handle', p.handle)
@@ -682,7 +683,8 @@ function properties() {
     html =
       block(
         '',
-        btn('art', Pencil, 'Гравировка', 'full bordered', 'Текст и рисунок на детали') +
+        btn('fine', Settings2, 'Размеры и вырезы', 'full bordered') +
+          btn('art', Pencil, 'Гравировка', 'full bordered', 'Текст и рисунок на детали') +
           (q
             ? ''
             : '<small>На детали «' + esc(parts[0].name) + '». Для другой выберите её в сборке.</small>'),
@@ -989,7 +991,7 @@ function deleteCut() {
   if (!currentCut()) return
   if (currentCut().magnet !== undefined) return notify('Магнит настраивается в параметрах детали')
   if (currentCut().axle !== undefined) return notify('Снимите ось в параметрах вращения')
-  if (currentCut().auto && selected().kitPart) return notify('Вырез задан в параметрах сборки')
+  if (currentCut().auto && (selected().fine || selected().kitPart)) return action('fine')
   if (currentCut().auto && p.type === 'hinge') return notify('Отверстие задаётся в параметрах петли')
   change(() => {
     if (currentCut().auto) p.handle = false
@@ -1140,6 +1142,15 @@ function action(code) {
     q = selected()
   if (dialog.open) dialog.close()
   switch (a) {
+    case 'fine':
+      detailEditor(p, q, (changes, id) =>
+        change(() => {
+          p.changes = changes
+          active = id
+          cut = -1
+        }),
+      )
+      break
     case 'swings':
       edgeEditor(
         p,
@@ -1665,6 +1676,10 @@ document.addEventListener('change', (e) => {
       adaptLabels(p)
       p.value %= weight(p)
     } else if (scope === 'q') {
+      if (q.fine && ['w', 'h', 'r'].includes(k)) {
+        override(active).fine[k] = value
+        return
+      }
       if (q.outline && ['w', 'h'].includes(k)) {
         const scale = value / q[k]
         override(active).outline = q.outline.map((g) =>

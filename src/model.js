@@ -1,3 +1,4 @@
+import { detailed } from './detail.js'
 import { configureMotion } from './motion.js'
 import { dungeonParts } from './dungeon.js'
 import { mountAxles, mountMagnets } from './axles.js'
@@ -228,6 +229,7 @@ export function partsOf(p) {
           p.changes[a.id],
         )
       }
+      a = detailed(a)
       const [u, v, n] = basis[a.axis],
         size = []
       size[u] = a.w
@@ -455,7 +457,7 @@ function finish(q, p) {
     )
     q.engrave = clipArt([...frames, ...q.engrave], q.paths)
   }
-  if ((q.kitPart || (q.clipFace && !q.framed)) && q.engrave?.length)
+  if ((q.fine || q.kitPart || (q.clipFace && !q.framed)) && q.engrave?.length)
     q.engrave = clipArt(q.engrave, flatten(q, q.paths))
   q.originalMarks = q.engrave || []
   if (q.art?.length || q.hideMarks || q.masks?.length) {
