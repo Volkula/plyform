@@ -127,21 +127,20 @@ function shade(env, scale, chosen) {
 // Test line samples against the same depth/part buffers as the mesh. A dial
 // under a cover is visible only through its window and along its exposed rim.
 function drawMarkings(ctx, items, env, project, scale, ratio) {
-  if (env.eye[1] <= 0) return
   const { width, height, ids, depth } = env
   ctx.save()
   ctx.strokeStyle = '#502607'
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   items.forEach(({ q, shift }, i) => {
-    if (!q.engrave) return
+    if (!q.engrave || (!q.pivot && !q.bend && env.eye[q.axis] <= 0)) return
     ctx.lineWidth = Math.max(0.8 * ratio, (q.wheel !== undefined ? 0.48 : 0.26) * scale)
     ctx.beginPath()
     for (const line of q.engrave) {
       let pen = false,
         prev
       for (const [a, b] of line) {
-        const v = project(world(q, [a, b, env.t], env.t), shift)
+        const v = project(world(q, [a, q.axis === 1 ? b : q.h - b, env.t], env.t), shift)
         if (prev) {
           const n = Math.max(1, Math.ceil(Math.hypot(v[0] - prev[0], v[1] - prev[1])))
           for (let j = 0; j <= n; j++) {

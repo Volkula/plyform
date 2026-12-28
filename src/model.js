@@ -1,4 +1,5 @@
 import C from 'clipper-lib'
+import { lettering } from './lettering.js'
 import { counterDefaults, counterParts } from './counter.js'
 
 // Millimetres in the editor. Integer micrometres inside Clipper.
@@ -341,6 +342,34 @@ function slots(q, p) {
   if (!paths.length) q.warnings.push('Нет прорезей для гиба')
   return paths
 }
+// Artwork coordinates follow the front of the cutting sheet, including on vertical parts.
+export function artLines(layer) {
+  const source = layer.lines ?? lettering(layer.text, 0, 0, 6)
+  if (!source.length) return []
+  const { x, y, w, h } = bounds(source)
+  const factor = layer.size / Math.max(w, h, 0.001),
+    a = (layer.angle * Math.PI) / 180
+  const c = factor * Math.cos(a),
+    s = factor * Math.sin(a)
+  return source.map((g) =>
+    g.map(([u, v]) => {
+      const dx = u - x - w / 2,
+        dy = v - y - h / 2
+      return [round(layer.x + dx * c - dy * s), round(layer.y + dy * c + dx * s)]
+    }),
+  )
+}
+export const flatten = (q, paths) =>
+  q.axis === 1 ? paths : paths.map((g) => g.map(([x, y]) => [x, round(q.h - y)]).reverse())
+export function clipArt(paths, shape) {
+  if (!paths.length || !shape.length) return []
+  const c = new C.Clipper(),
+    tree = new C.PolyTree()
+  if (!c.AddPaths(paths.map(vec), C.PolyType.ptSubject, false)) return []
+  c.AddPaths(shape.map(vec), C.PolyType.ptClip, true)
+  c.Execute(C.ClipType.ctIntersection, tree, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero)
+  return C.Clipper.OpenPathsFromPolyTree(tree).map(mm)
+}
 function finish(q, p) {
   const base = q.outline || [rounded(0, 0, q.w, q.h, q.r)]
   const body = boolean(base, q.notches)
@@ -369,10 +398,14 @@ function finish(q, p) {
     q.warnings.push('Вырез вне детали')
   if (q.paths.filter((g) => area(g) > 0).length > 1) q.warnings.push('Деталь распалась на части')
   q.tool = offset(q.paths, p.kerf / 2)
-  const orient = (paths) =>
-    q.axis === 1 ? paths : paths.map((g) => g.map(([x, y]) => [x, round(q.h - y)]).reverse())
-  q.flatTool = orient(q.tool)
-  q.flatRisks = orient(q.risks)
+  q.flatTool = flatten(q, q.tool)
+  q.flatRisks = flatten(q, q.risks)
+  q.originalMarks = q.engrave || []
+  if (q.art?.length || q.hideMarks) {
+    const custom = clipArt((q.art || []).flatMap(artLines), flatten(q, q.paths))
+    q.engrave = [...(q.hideMarks ? [] : q.originalMarks), ...custom]
+    if (q.art?.length && !custom.length) q.warnings.push('Гравировка вне материала')
+  }
   if (!q.tool.length || q.tool.length !== q.paths.length)
     q.warnings.push('Контур исчез при компенсации реза')
   q.warnings = [...new Set(q.warnings)]

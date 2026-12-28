@@ -97,13 +97,13 @@ function arc(x, y, r, a, b) {
     return [x + r * Math.cos(angle), y + r * Math.sin(angle)]
   })
 }
-async function readDXF(text) {
+async function readDXF(text, art) {
   const { default: Parser } = await import('dxf-parser')
   const drawing = new Parser().parseSync(text),
     scale = { 0: 1, 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 }[drawing.header?.$INSUNITS ?? 0]
   if (!scale) throw Error('Переведите DXF в миллиметры')
   return drawing.entities
-    .filter((e) => e.layer !== 'ENGRAVE')
+    .filter((e) => art || e.layer !== 'ENGRAVE')
     .map((e) => {
       let pts
       if (e.type === 'CIRCLE' || e.type === 'ARC') {
@@ -127,7 +127,7 @@ function mmUnit(value) {
       { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, px: 25.4 / 96 }[m[2]?.toLowerCase() || 'px']
     )
 }
-async function readSVG(text) {
+async function readSVG(text, art) {
   const { SVGLoader } = await import('three/addons/loaders/SVGLoader.js')
   const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement
   if (
@@ -144,7 +144,7 @@ async function readSVG(text) {
   loader.defaultDPI = 96
   return loader
     .parse(text)
-    .paths.filter((p) => !p.userData.node.closest('#ENGRAVE'))
+    .paths.filter((p) => art || !p.userData.node.closest('#ENGRAVE'))
     .flatMap((p) =>
       p.subPaths.map((s) => {
         const points = s.getPoints(32).map(({ x, y }) => [x * scale, y * scale])
@@ -169,9 +169,9 @@ function join(chains) {
   }
   return closed
 }
-export async function readVector(text, ext) {
+export async function readVector(text, ext, art = false) {
   if (text.length > 4e6) throw Error('Файл больше 4 МБ')
-  const paths = ext === 'svg' ? await readSVG(text) : await readDXF(text)
+  const paths = ext === 'svg' ? await readSVG(text, art) : await readDXF(text, art)
   if (
     paths.flat().length > 60000 ||
     paths.some(
@@ -179,6 +179,11 @@ export async function readVector(text, ext) {
     )
   )
     throw Error('Некорректные или слишком сложные контуры')
+  if (art) {
+    const lines = paths.filter((g) => g.length > 1)
+    if (!lines.length || lines.flat().length > 18000) throw Error('Нужно от 2 до 18 000 точек рисунка')
+    return lines
+  }
   const result = islands(normalize(join(paths)))
   if (!result.length || result.length > 80) throw Error('Нужно от 1 до 80 замкнутых деталей')
   return result

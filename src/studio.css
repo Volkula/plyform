@@ -1,0 +1,114 @@
+#studio {
+  width: min(1100px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+}
+.studioHead,
+.studioFoot,
+.row,
+.layers {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.studioHead,
+.studioFoot {
+  padding: 12px 20px;
+}
+.studioHead {
+  justify-content: space-between;
+  font-size: 17px;
+  border-bottom: 1px solid var(--line);
+}
+#studioTitle {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.studioFoot {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.studioBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  height: min(570px, 70dvh);
+}
+.preview {
+  background:
+    radial-gradient(#d0d7df 0.75px, transparent 0.85px) 0 0/14px 14px,
+    #f6f8fa;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.preview > svg,
+.preview > canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.paper [data-layer] {
+  cursor: move;
+}
+.options,
+.editLayer {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.options {
+  padding: 19px;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+}
+#studio input:not([type='checkbox'], [type='file'], [type='range']),
+#studio select {
+  border: 1px solid #d7dde1;
+  background: white;
+  border-radius: 7px;
+  padding: 7px 9px;
+  min-width: 0;
+}
+#studio input[type='number'] {
+  width: 100px;
+}
+.options label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#studio small {
+  line-height: 1.55;
+  color: var(--mute);
+}
+#studio .warn {
+  color: #bd4b16;
+}
+#studio input[type='checkbox'] {
+  accent-color: var(--hot);
+}
+#studio .row button {
+  padding-inline: 7px;
+}
+@media (max-width: 750px) {
+  .studioBody {
+    grid-template-columns: 1fr;
+    grid-template-rows: 34dvh auto;
+    height: auto;
+  }
+  .options {
+    max-height: 37dvh;
+    padding: 12px;
+  }
+  .studioHead,
+  .studioFoot {
+    padding: 8px 12px;
+  }
+}

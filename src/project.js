@@ -39,8 +39,31 @@ export function parseProject(text) {
           'deleted',
           'hidden',
           'anchor',
+          'art',
+          'hideMarks',
         ].includes(k),
       )
+    if ('hideMarks' in q) check(typeof q.hideMarks === 'boolean')
+    if ('art' in q) {
+      check(Array.isArray(q.art) && q.art.length <= 60)
+      for (const a of q.art) {
+        n(a.x, -10000, 10000)
+        n(a.y, -10000, 10000)
+        n(a.size, 0.1, 5000)
+        n(a.angle, -360, 360)
+        if ('lines' in a) {
+          check(Array.isArray(a.lines) && a.lines.length > 0 && a.lines.flat().length <= 18000)
+          for (const g of a.lines) {
+            check(Array.isArray(g) && g.length >= 2)
+            for (const pt of g) {
+              check(Array.isArray(pt) && pt.length === 2)
+              n(pt[0], -1e6, 1e6)
+              n(pt[1], -1e6, 1e6)
+            }
+          }
+        } else label(a.text)
+      }
+    }
     if (q.anchor) {
       id(q.anchor.parent)
       check([0, 1, 2, 3].includes(q.anchor.edge))
@@ -99,7 +122,7 @@ export function parseProject(text) {
     check(typeof p.grip === 'boolean' && typeof p.caption === 'string' && p.caption.length <= 20)
     for (const [id, change] of Object.entries(p.changes)) {
       if (['face', 'rear'].includes(id) || /^wheel\d+$/.test(id))
-        check(Object.keys(change).every((key) => key === 'hidden'))
+        check(Object.keys(change).every((key) => ['hidden', 'art', 'hideMarks'].includes(key)))
     }
   }
   if (p.type === 'hinge') {

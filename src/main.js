@@ -1,4 +1,5 @@
 import './style.css'
+import { studio, engraving } from './studio.js'
 import { dragDelta, place, handlePoints } from './drag.js'
 import { counterSize, weight, readings, scales } from './counter.js'
 import notices from '../THIRD_PARTY.txt?raw'
@@ -511,6 +512,15 @@ function properties() {
       html += block('Проверка', q.warnings.map((s) => `<div class="warn">${s}</div>`).join(''))
     html += block('', btn('root', Settings2, 'Параметры сборки', 'bordered full'))
   }
+  if (mode !== 'sheet' && (q || parts.length))
+    html =
+      block(
+        '',
+        btn('art', Pencil, 'Гравировка', 'full bordered', 'Текст и рисунок на детали') +
+          (q
+            ? ''
+            : '<small>На детали «' + esc(parts[0].name) + '». Для другой выберите её в сборке.</small>'),
+      ) + html
   inspector.innerHTML =
     block(
       '',
@@ -684,9 +694,9 @@ function drawFlat() {
   let html = ''
   if (shape) {
     html = `<g transform="${flip ? 'translate(0 ' + h + ') scale(1 -1)' : ''}"><rect width="${w}" height="${h}" fill="none" stroke="#9ba4ae" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>
-    ${path(q.paths, 'shape') + marks(q) + risk(q)}
+    ${path(q.paths, 'shape') + risk(q)}
     ${q.counter ? '' : q.cuts.map((c, i) => path([cutPath(c)], 'hit ' + (cut === i ? 'current' : ''), 'data-cut="' + i + '"')).join('')}
-    ${draft.length ? `<polyline points="${draft.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#eb551c" stroke-width="2" vector-effect="non-scaling-stroke"/>${draft.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${4 / scale}" fill="#e85217"/>`).join('')}` : ''}</g>`
+    ${draft.length ? `<polyline points="${draft.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#eb551c" stroke-width="2" vector-effect="non-scaling-stroke"/>${draft.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${4 / scale}" fill="#e85217"/>`).join('')}` : ''}</g>${marks(q)}`
   } else {
     html =
       `<rect width="${w}" height="${h}" fill="white" stroke="#aab3bc" vector-effect="non-scaling-stroke"/>` +
@@ -838,6 +848,11 @@ function action(code) {
     q = selected()
   if (dialog.open) dialog.close()
   switch (a) {
+    case 'art': {
+      const target = q || parts[0]
+      if (target) engraving(target, (data) => change(() => Object.assign(override(target.id), data)))
+      break
+    }
     case 'tree':
       tree.classList.toggle('open')
       inspector.classList.remove('open')
@@ -1014,6 +1029,8 @@ function action(code) {
         panel(uid(), q.name + ' · копия', q.axis, freePosition(), q.w, q.h, {
           r: q.r,
           outline: q.outline,
+          art: q.art,
+          hideMarks: q.hideMarks,
           bend: q.bend,
           cuts: q.cuts.map((c) => ({ ...c, auto: false })),
         }),
@@ -1434,7 +1451,7 @@ document.addEventListener('keydown', (e) => {
     else if (['KeyX', 'KeyY', 'KeyZ'].includes(e.code)) drag.axis = 'XYZ'.indexOf(e.code.at(-1))
     return
   }
-  if (dialog.open) return
+  if (dialog.open || studio.open) return
   if (e.target.matches('input,select')) {
     if (e.key === 'Enter') e.target.blur()
     return
