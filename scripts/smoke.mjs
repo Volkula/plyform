@@ -24,6 +24,9 @@ globalThis.ResizeObserver = class {
 }
 const $ = (s) => document.querySelector(s)
 const canvas = $('canvas')
+window.HTMLCanvasElement.prototype.getContext = function () {
+  return createCanvas(this.width, this.height).getContext('2d')
+}
 const surface = createCanvas(384, 300)
 canvas.getContext = () => surface.getContext('2d')
 for (const el of [canvas, $('#flat')]) {
@@ -134,7 +137,22 @@ assert.match(dialog.textContent, /ENGRAVE/)
 click('close')
 for (const name of ['tray-4mm.json', 'gauge-4mm.svg', 'gauge-3mm.dxf']) {
   const file = { name, text: async () => readFileSync('examples/' + name, 'utf8') }
+  const before = JSON.stringify(state())
   await $('#file').onchange({ target: { files: [file] } })
+  assert.equal(JSON.stringify(state()), before)
+  assert.ok(studio.open, $('#toast').textContent)
+  if (name.endsWith('json')) {
+    op('flat')
+    assert.ok($('.preview svg'))
+    op('open')
+  } else {
+    op('none')
+    assert.ok($('[data-op=add]').disabled)
+    op('all')
+    op('model')
+    assert.ok($('.preview canvas'))
+    op('add')
+  }
   assert.equal($('#toast').classList.contains('warn'), false)
   if (name.endsWith('json')) assert.equal(state().type, 'tray')
   else

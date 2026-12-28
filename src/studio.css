@@ -5,7 +5,7 @@
 }
 .studioHead,
 .studioFoot,
-.row,
+#studio .row,
 .layers {
   display: flex;
   align-items: center;
@@ -52,6 +52,33 @@
   position: absolute;
   inset: 0;
   touch-action: none;
+}
+.choices {
+  display: grid;
+  gap: 6px;
+}
+.choices label {
+  cursor: pointer;
+  padding: 5px;
+  background: var(--soft);
+  border-radius: 6px;
+}
+.options .choices span {
+  margin-left: auto;
+  font:
+    11px Plex,
+    monospace;
+}
+.preview [data-op] {
+  cursor: pointer;
+}
+.preview canvas {
+  cursor: grab;
+}
+.preview .hint {
+  position: absolute;
+  bottom: 6px;
+  pointer-events: none;
 }
 .paper [data-layer] {
   cursor: move;

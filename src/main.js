@@ -1,4 +1,5 @@
 import './style.css'
+import { preview, vectorPreview } from './preview.js'
 import { studio, engraving } from './studio.js'
 import { dragDelta, place, handlePoints } from './drag.js'
 import { counterSize, weight, readings, scales } from './counter.js'
@@ -72,7 +73,7 @@ import {
 } from './model.js'
 import { prepare, render, viewDefault } from './render.js'
 import { stl } from './mesh.js'
-import { pathData, strokeData, svg, dxf, readVector, imported } from './io.js'
+import { pathData, strokeData, svg, dxf, readVector } from './io.js'
 import { parseProject } from './project.js'
 
 const $ = (s) => document.querySelector(s)
@@ -736,7 +737,7 @@ function openExport() {
   modal(
     'Экспорт',
     `<small>${parts.length} дет. · ${p.t} мм · компенсация реза ${p.kerf} мм</small>` +
-      (p.type === 'counter'
+      (parts.some((q) => q.engrave?.length)
         ? '<small>Сначала синий слой ENGRAVE — гравировка линий. Затем красный CUT — рез. В STL гравировка не входит.</small>'
         : '') +
       (err ? btn('check', TriangleAlert, 'Проверьте слабые места', 'warn') : '') +
@@ -1191,40 +1192,56 @@ document.addEventListener('change', (e) => {
   })
   if (dialog.open && key === 'weak') action('check')
 })
-$('#file').onchange = async (e) => {
-  const file = e.target.files[0]
+function openProject(next) {
+  change(() => {
+    p = next
+    active = null
+    cut = -1
+    mode = 'model'
+    sheet = 0
+    tree.classList.remove('open')
+    inspector.scrollTop = 0
+    resetView()
+  })
+}
+$('#file').onchange = (e) => {
+  const f = e.target.files[0]
   e.target.value = ''
+  return loadFile(f)
+}
+document.addEventListener('dragover', (e) => e.preventDefault())
+document.addEventListener('drop', (e) => {
+  e.preventDefault()
+  if (!studio.open && !dialog.open) loadFile(e.dataTransfer.files[0])
+})
+async function loadFile(file) {
   if (!file) return
   try {
     if (file.size > 4e6) throw Error('Максимальный размер файла 4 МБ')
     const ext = file.name.toLowerCase().split('.').pop(),
       text = await file.text()
-    if (['json', 'plyform'].includes(ext)) {
-      const next = parseProject(text)
+    if (['json', 'plyform'].includes(ext)) return preview(parseProject(text), openProject)
+    if (!['svg', 'dxf'].includes(ext)) throw Error('Выберите SVG, DXF или JSON')
+    vectorPreview(file.name, await readVector(text, ext), p, uid, (list, replace) => {
+      if (replace)
+        return openProject({
+          ...preset('blank'),
+          name: file.name.slice(0, 64),
+          t: p.t,
+          kerf: p.kerf,
+          extra: list,
+        })
+      const x = freePosition()[0]
       change(() => {
-        p = next
-        active = null
-        mode = 'model'
-        resetView()
-      })
-    } else {
-      if (!['svg', 'dxf'].includes(ext)) throw Error('Выберите SVG, DXF или JSON')
-      const groups = await readVector(text, ext)
-      const pos = freePosition()
-      const list = groups.map((g, i) => {
-        const q = imported(g, uid(), file.name.slice(0, 44) + ' · ' + (i + 1), [...pos])
-        pos[0] += q.w + 12
-        return q
-      })
-      change(() => {
+        for (const q of list) q.pos[0] += x
         p.extra.push(...list)
         active = list[0].id
         mode = 'model'
         resetView()
       })
-      notify('Импортировано деталей · ' + list.length + '. Проверьте размеры в мм.')
-    }
+    })
   } catch (err) {
+    if (studio.open) studio.close()
     notify(err.message)
   }
 }
