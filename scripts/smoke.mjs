@@ -4,62 +4,100 @@ import { JSDOM } from 'jsdom'
 import { createCanvas } from '@napi-rs/canvas'
 
 // Exercise the production bundle in an isolated DOM without a network or a GPU.
-const html=readFileSync('dist/index.html','utf8')
-const {window}=new JSDOM(html,{url:'https://example.invalid/plyform/',pretendToBeVisual:true})
-for(const k of ['document','localStorage','DOMParser','MutationObserver','devicePixelRatio','requestAnimationFrame','window','SVGElement','Element']){
-  globalThis[k]=window[k]
+const html = readFileSync('dist/index.html', 'utf8')
+const { window } = new JSDOM(html, { url: 'https://example.invalid/plyform/', pretendToBeVisual: true })
+for (const k of [
+  'document',
+  'localStorage',
+  'DOMParser',
+  'MutationObserver',
+  'devicePixelRatio',
+  'requestAnimationFrame',
+  'window',
+  'SVGElement',
+  'Element',
+]) {
+  globalThis[k] = window[k]
 }
-globalThis.ResizeObserver=class{observe(){}}
-const $=s=>document.querySelector(s)
-const canvas=$('canvas')
-const surface=createCanvas(384,300)
-canvas.getContext=()=>surface.getContext('2d')
-for(const el of [canvas,$('#flat')]){
-  Object.defineProperties(el,{clientWidth:{value:320},clientHeight:{value:250}})
-  el.setPointerCapture=()=>{}
+globalThis.ResizeObserver = class {
+  observe() {}
 }
-const dialog=$('dialog')
-dialog.showModal=()=>dialog.open=true
-dialog.close=()=>dialog.open=false
-const source=$('script').textContent
-assert.ok(source.length>50000)
-assert.equal($('script[src],link[rel=stylesheet]'),null)
-try{await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))}
-catch(err){throw Error(err.message+' '+err.stack.slice(-100))}
-function click(a){
-  const el=$((dialog.open?'dialog ':'')+'[data-do="'+a+'"]')
-  assert.ok(el,'Missing action '+a)
+const $ = (s) => document.querySelector(s)
+const canvas = $('canvas')
+const surface = createCanvas(384, 300)
+canvas.getContext = () => surface.getContext('2d')
+for (const el of [canvas, $('#flat')]) {
+  Object.defineProperties(el, { clientWidth: { value: 320 }, clientHeight: { value: 250 } })
+  el.setPointerCapture = () => {}
+}
+const dialog = $('dialog')
+dialog.showModal = () => (dialog.open = true)
+dialog.close = () => (dialog.open = false)
+const source = $('script').textContent
+assert.ok(source.length > 50000)
+assert.equal($('script[src],link[rel=stylesheet]'), null)
+try {
+  await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+} catch (err) {
+  throw Error(err.message + ' ' + err.stack.slice(-100))
+}
+function click(a) {
+  const el = $((dialog.open ? 'dialog ' : '') + '[data-do="' + a + '"]')
+  assert.ok(el, 'Missing action ' + a)
   el.click()
 }
-function set(key,v){
-  const input=$('[data-key="'+key+'"]')
-  assert.ok(input,key)
-  input.value=v
-  input.dispatchEvent(new window.Event('change',{bubbles:true}))
+function set(key, v) {
+  const input = $('[data-key="' + key + '"]')
+  assert.ok(input, key)
+  input.value = v
+  input.dispatchEvent(new window.Event('change', { bubbles: true }))
 }
-const state=()=>JSON.parse(localStorage.getItem('plyform:v1'))
-assert.equal(document.querySelectorAll('.treeList .item').length,8)
-assert.ok(surface.getContext('2d').getImageData(192,150,1,1).data[3])
+const state = () => JSON.parse(localStorage.getItem('plyform:v1'))
+assert.equal(document.querySelectorAll('.treeList .item').length, 8)
+assert.ok(surface.getContext('2d').getImageData(192, 150, 1, 1).data[3])
 click('thick:3')
-set('w',260)
-assert.equal(state().w,260)
-click('part:front');click('edit');click('hole:circle')
-$('#flat').onpointerdown(new window.MouseEvent('pointerdown',{clientX:170,clientY:140,bubbles:true}))
-set('c.w',12)
-assert.equal(state().changes.front.cuts[0].w,12)
+set('w', 260)
+assert.equal(state().w, 260)
+click('part:front')
+click('edit')
+click('hole:circle')
+$('#flat').onpointerdown(
+  new window.MouseEvent('pointerdown', { clientX: 170, clientY: 140, bubbles: true }),
+)
+set('c.w', 12)
+assert.equal(state().changes.front.cuts[0].w, 12)
 click('undo')
-assert.notEqual(state().changes.front.cuts[0].w,12)
-click('redo');click('sheet')
+assert.notEqual(state().changes.front.cuts[0].w, 12)
+click('redo')
+click('sheet')
 assert.ok($('#flat [data-select]'))
 click('export')
 assert.ok($('dialog [data-do="save:stl"]'))
 click('close')
-click('templates');click('preset:blank');click('part:start');click('attach');click('snap:0')
-assert.equal(state().extra.length,2)
-click('templates');click('preset:bend')
+click('templates')
+click('preset:blank')
+click('part:start')
+click('attach')
+click('snap:0')
+assert.equal(state().extra.length, 2)
+click('templates')
+click('preset:bend')
 assert.ok(state().extra[0].bend)
 click('shape')
-assert.ok($('#flat path.shape').getAttribute('d').length>1000)
+assert.ok($('#flat path.shape').getAttribute('d').length > 1000)
+for (const name of ['tray-4mm.json', 'gauge-4mm.svg', 'gauge-3mm.dxf']) {
+  const file = { name, text: async () => readFileSync('examples/' + name, 'utf8') }
+  await $('#file').onchange({ target: { files: [file] } })
+  assert.equal($('#toast').classList.contains('warn'), false)
+  if (name.endsWith('json')) assert.equal(state().type, 'tray')
+  else
+    assert.ok(
+      state().extra.some((q) => q.name.startsWith(name)),
+      $('#toast').textContent,
+    )
+}
+click('help')
+click('license')
+assert.match(dialog.textContent, /Manrope Project Authors/)
 console.log('Standalone editor smoke test passed')
 window.close()
-

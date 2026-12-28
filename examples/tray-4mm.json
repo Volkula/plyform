@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "type": "tray",
+  "name": "Органайзер",
+  "w": 220,
+  "d": 150,
+  "h": 86,
+  "t": 4,
+  "pitch": 14,
+  "kerf": 0.15,
+  "fit": 0.1,
+  "weak": 2,
+  "cols": 2,
+  "rows": 1,
+  "lid": false,
+  "joints": true,
+  "handle": true,
+  "extra": [],
+  "changes": {},
+  "sheetW": 600,
+  "sheetH": 400
+}

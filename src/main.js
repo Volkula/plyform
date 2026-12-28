@@ -1,468 +1,1174 @@
-
 import './style.css'
-import {Box,Layers,Settings2,SlidersHorizontal,Scan,ChevronDown,ChevronRight,CircleHelp,Undo2,Redo2,Download,Upload,FolderOpen,Save,FilePlus2,Plus,Minus,X,Eye,EyeOff,Check,CloudCheck,ShieldCheck,TriangleAlert,MousePointer2,Hand,Ruler,UnfoldHorizontal,Maximize2,RotateCcw,RotateCw,LayoutGrid,Pencil,Trash2,Copy,Circle,Square,RectangleHorizontal,Pentagon,Magnet,PackageOpen,Blocks,FileBox,FileCode,FileJson,FileDown,PanelLeft,PanelRight,Cuboid,Component,BookOpen,ListTree,Move,Expand,Waypoints,Grid2X2,Axis3d} from 'lucide'
-import {compute,preset,panel,snap,names,layout,cutPath,basis,round,bounds,area} from './model.js'
-import {prepare,render,viewDefault} from './render.js'
-import {stl} from './mesh.js'
-import {pathData,svg,dxf,readVector,imported} from './io.js'
-import {parseProject} from './project.js'
+import notices from '../THIRD_PARTY.txt?raw'
+import license from '../LICENSE?raw'
+import {
+  Box,
+  Layers,
+  Settings2,
+  SlidersHorizontal,
+  ChevronDown,
+  CircleHelp,
+  Undo2,
+  Redo2,
+  Download,
+  Upload,
+  FolderOpen,
+  Save,
+  FilePlus2,
+  Plus,
+  Minus,
+  X,
+  Eye,
+  EyeOff,
+  Check,
+  CloudCheck,
+  ShieldCheck,
+  TriangleAlert,
+  MousePointer2,
+  Hand,
+  Ruler,
+  UnfoldHorizontal,
+  Maximize2,
+  RotateCcw,
+  RotateCw,
+  LayoutGrid,
+  Pencil,
+  Trash2,
+  Copy,
+  Circle,
+  Square,
+  RectangleHorizontal,
+  Pentagon,
+  Magnet,
+  FileBox,
+  FileCode,
+  FileJson,
+  FileDown,
+  PanelLeft,
+  PanelRight,
+  Cuboid,
+  BookOpen,
+  Waypoints,
+  Grid2X2,
+  Axis3d,
+} from 'lucide'
+import {
+  compute,
+  preset,
+  panel,
+  snap,
+  names,
+  layout,
+  cutPath,
+  basis,
+  round,
+  bounds,
+  area,
+  gauge,
+} from './model.js'
+import { prepare, render, viewDefault } from './render.js'
+import { stl } from './mesh.js'
+import { pathData, svg, dxf, readVector, imported } from './io.js'
+import { parseProject } from './project.js'
 
-const $=s=>document.querySelector(s)
-const canvas=$('#canvas'),flat=$('#flat'),dialog=$('#dialog'),tree=$('#tree'),inspector=$('#inspector')
-const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const icon=i=>i?`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i.map(([tag,attrs])=>`<${tag} ${Object.entries(attrs).map(([k,v])=>k+'="'+v+'"').join(' ')}/>`).join('')}</svg>`:''
-const btn=(action,i,label='',cls='',title='',disabled=false)=>`<button type="button" data-do="${action}" class="${cls} ${label?'':'icon'}" title="${esc(title||label.replace(/<[^>]*>/g,''))}" ${disabled?'disabled':''}>${icon(i)}${label}</button>`
-const tool=(a,i,t,on=false)=>btn(a,i,'',on?'active':'',t)
-const entry=(a,i,title,desc='')=>btn(a,i,`<div>${title}${desc?'<small>'+desc+'</small>':''}</div>`,'entry',title)
-const field=(label,key,val,min=0,max=2000,step=.1,unit='мм')=>`<label class="field"><span>${label}</span><div class="input"><input data-key="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${round(val)}"><small>${unit}</small></div></label>`
-const toggle=(label,key,val)=>`<label class="toggle"><span>${label}</span><input data-key="${key}" type="checkbox" ${val?'checked':''}></label>`
-const block=(title,inner)=>`<div class="block">${title?'<div class="sectionTitle">'+title+'</div>':''}${inner}</div>`
-const head=(s,right='')=>`<div class="heading">${s}${right}</div>`
-const seg=items=>`<div class="segments">${items.map(([a,s,on])=>btn(a,null,s,on?'on':'')).join('')}</div>`
-const textField=(key,v)=>`<input aria-label="Название" data-key="${key}" type="text" maxlength="64" value="${esc(v)}">`
-const sep='<div class="sep"></div>',space='<div class="spacer"></div>'
-const uid=()=>crypto.randomUUID?.()||'p'+Date.now()+Math.random().toString(36).slice(2)
-const key='plyform:v1'
-let p=preset(),saved=true
-try{if(localStorage.getItem(key))p=parseProject(localStorage.getItem(key))}catch{saved=false}
-let parts=[],items=[],active=null,mode='model',view=viewDefault(),scene,interaction='select',cut=-1,sheet=0,sheets=[],layoutError='',zoom2=1,offset2=[0,0],draft=[],drag,timer,exploding=false
-const undo=[],redo=[]
-const selected=()=>parts.find(q=>q.id===active)
-const currentCut=()=>selected()?.cuts[cut]
-const override=id=>p.changes[id]??={}
-function notify(msg){
-  const el=$('#toast');el.textContent=msg;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,4100)
+const $ = (s) => document.querySelector(s)
+const canvas = $('#canvas'),
+  flat = $('#flat'),
+  dialog = $('#dialog'),
+  tree = $('#tree'),
+  inspector = $('#inspector')
+const esc = (s) =>
+  String(s)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+const icon = (i) =>
+  i
+    ? `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i
+        .map(
+          ([tag, attrs]) =>
+            `<${tag} ${Object.entries(attrs)
+              .map(([k, v]) => k + '="' + v + '"')
+              .join(' ')}/>`,
+        )
+        .join('')}</svg>`
+    : ''
+const btn = (action, i, label = '', cls = '', title = '', disabled = false) =>
+  `<button type="button" data-do="${action}" class="${cls} ${label ? '' : 'icon'}" title="${esc(title || label.replace(/<[^>]*>/g, ''))}" ${disabled ? 'disabled' : ''}>${icon(i)}${label}</button>`
+const tool = (a, i, t, on = false) => btn(a, i, '', on ? 'active' : '', t)
+const entry = (a, i, title, desc = '') =>
+  btn(a, i, `<div>${title}${desc ? '<small>' + desc + '</small>' : ''}</div>`, 'entry', title)
+const field = (label, key, val, min = 0, max = 2000, step = 0.1, unit = 'мм') =>
+  `<label class="field"><span>${label}</span><div class="input"><input data-key="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${round(val)}"><small>${unit}</small></div></label>`
+const toggle = (label, key, val) =>
+  `<label class="toggle"><span>${label}</span><input data-key="${key}" type="checkbox" ${val ? 'checked' : ''}></label>`
+const block = (title, inner) =>
+  `<div class="block">${title ? '<div class="sectionTitle">' + title + '</div>' : ''}${inner}</div>`
+const head = (s, right = '') => `<div class="heading">${s}${right}</div>`
+const seg = (items) =>
+  `<div class="segments">${items.map(([a, s, on]) => btn(a, null, s, on ? 'on' : '')).join('')}</div>`
+const textField = (key, v) =>
+  `<input aria-label="Название" data-key="${key}" type="text" maxlength="64" value="${esc(v)}">`
+const sep = '<div class="sep"></div>',
+  space = '<div class="spacer"></div>'
+const uid = () => crypto.randomUUID?.() || 'p' + Date.now() + Math.random().toString(36).slice(2)
+const key = 'plyform:v1'
+let p = preset(),
+  saved = true
+try {
+  if (localStorage.getItem(key)) p = parseProject(localStorage.getItem(key))
+} catch {
+  saved = false
 }
-function modal(title,html){
-  dialog.innerHTML=block('',head(title,tool('close',X,'Закрыть'))+html)
-  if(!dialog.open)dialog.showModal()
+let parts = [],
+  items = [],
+  active = null,
+  mode = 'model',
+  view = viewDefault(),
+  scene,
+  interaction = 'select',
+  cut = -1,
+  sheet = 0,
+  sheets = [],
+  layoutError = '',
+  zoom2 = 1,
+  offset2 = [0, 0],
+  draft = [],
+  drag,
+  timer,
+  exploding = false
+const undo = [],
+  redo = []
+const selected = () => parts.find((q) => q.id === active)
+const currentCut = () => selected()?.cuts[cut]
+const override = (id) => (p.changes[id] ??= {})
+function notify(msg) {
+  const el = $('#toast')
+  el.textContent = msg
+  el.hidden = false
+  clearTimeout(timer)
+  timer = setTimeout(() => (el.hidden = true), 4100)
 }
-function persist(){
-  try{localStorage.setItem(key,JSON.stringify(p));saved=true}catch{saved=false}
+function modal(title, html) {
+  dialog.innerHTML = block('', head(title, tool('close', X, 'Закрыть')) + html)
+  if (!dialog.open) dialog.showModal()
 }
-function change(fn){
-  const old=JSON.stringify(p)
-  try{
+function persist() {
+  const before = saved
+  try {
+    localStorage.setItem(key, JSON.stringify(p))
+    saved = true
+  } catch {
+    saved = false
+  }
+  if (before !== saved) header()
+}
+function change(fn) {
+  const old = JSON.stringify(p)
+  const previous = { active, mode, cut }
+  try {
     fn()
-    if(JSON.stringify(p)===old)return
-    undo.push(old);if(undo.length>60)undo.shift()
-    redo.length=0
-    update();persist()
-  }catch(e){
-    p=JSON.parse(old);update();notify(e.message)
+    const next = JSON.stringify(p)
+    if (next === old) {
+      ui()
+      return
+    }
+    parseProject(next)
+    update()
+    undo.push(old)
+    if (undo.length > 60) undo.shift()
+    redo.length = 0
+    header()
+    persist()
+  } catch (e) {
+    p = JSON.parse(old)
+    active = previous.active
+    mode = previous.mode
+    cut = previous.cut
+    update()
+    notify(e.message)
   }
 }
-function history(from,to){
-  if(!from.length)return
-  to.push(JSON.stringify(p));p=JSON.parse(from.pop());cut=-1;draft=[];update();persist()
+function history(from, to) {
+  if (!from.length) return
+  to.push(JSON.stringify(p))
+  p = JSON.parse(from.pop())
+  cut = -1
+  draft = []
+  update()
+  persist()
 }
-function resetView(){view=viewDefault();exploding=false;zoom2=1;offset2=[0,0];draft=[];interaction='select'}
-function select(id,next=mode){
-  active=id;mode=next;cut=-1;draft=[];interaction='select';zoom2=1;offset2=[0,0]
-  if(mode==='shape'&&!active)mode='model'
+function resetView() {
+  view = viewDefault()
+  exploding = false
+  zoom2 = 1
+  offset2 = [0, 0]
+  draft = []
+  interaction = 'select'
+}
+function select(id, next = mode) {
+  active = id
+  mode = next
+  cut = -1
+  draft = []
+  interaction = 'select'
+  zoom2 = 1
+  offset2 = [0, 0]
+  if (mode === 'shape' && !active) mode = 'model'
   tree.classList.remove('open')
-  inspector.scrollTop=0
+  inspector.scrollTop = 0
   ui()
 }
-function update(){
-  parts=compute(p)
-  if(!selected()){active=null;cut=-1;if(mode==='shape')mode='model'}
-  if(!currentCut())cut=-1
-  items=prepare(parts,p)
-  layoutError=''
-  try{sheets=layout(parts,p.sheetW,p.sheetH);sheet=Math.min(sheets.length-1,sheet)}
-  catch(e){sheets=[];layoutError=e.message}
+function update() {
+  parts = compute(p)
+  if (!selected()) {
+    active = null
+    cut = -1
+    if (mode === 'shape') mode = 'model'
+  }
+  if (!currentCut()) cut = -1
+  items = prepare(parts, p)
+  layoutError = ''
+  try {
+    sheets = layout(parts, p.sheetW, p.sheetH)
+    sheet = Math.min(sheets.length - 1, sheet)
+  } catch (e) {
+    sheets = []
+    layoutError = e.message
+  }
   ui()
 }
-function header(){
-  $('#header').innerHTML=`<div class="brand"><svg viewBox="0 0 38 38"><rect x="1" y="1" width="36" height="36" rx="10" fill="#f16127"/><path fill="white" d="m6 14 13-7 13 7-13 7z"/><path d="m7 19 12 6.5L31 19M7 24l12 6.5L31 24" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Plyform</span></div>${sep}
-  ${btn('tree',PanelLeft,'','mobile tree','Детали')}
+function header() {
+  $('#header').innerHTML =
+    `<div class="brand"><svg viewBox="0 0 38 38"><rect x="1" y="1" width="36" height="36" rx="10" fill="#f16127"/><path fill="white" d="m6 14 13-7 13 7-13 7z"/><path d="m7 19 12 6.5L31 19M7 24l12 6.5L31 24" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Plyform</span></div>${sep}
+  ${btn('tree', PanelLeft, '', 'mobile tree', 'Детали')}
   <button id="fileMenu" data-do="file"><span id="title">${esc(p.name)}</span>${icon(ChevronDown)}</button>${sep}
-  <div class="row">${btn('undo',Undo2,'','','Отменить · Ctrl+Z',!undo.length)}${btn('redo',Redo2,'','optional','Повторить · Ctrl+Y',!redo.length)}</div>
-  <small class="row saved" title="Хранится в этом браузере">${icon(saved?CloudCheck:TriangleAlert)}${saved?'Сохранено локально':'Сохраните в файл'}</small>
-  ${space}${btn('help',CircleHelp,'','desktop','Справка')}
-  ${btn('import',Upload,'<span class="caption">Импорт</span>','bordered','Импорт SVG, DXF или проекта')}
-  ${btn('export',Download,'<span class="caption">Экспорт</span>','primary','Экспорт')}
-  ${btn('settings',SlidersHorizontal,'','mobile','Параметры')}`
+  <div class="row">${btn('undo', Undo2, '', '', 'Отменить · Ctrl+Z', !undo.length)}${btn('redo', Redo2, '', 'optional', 'Повторить · Ctrl+Y', !redo.length)}</div>
+  <small class="row saved" title="Хранится в этом браузере">${icon(saved ? CloudCheck : TriangleAlert)}${saved ? 'Сохранено локально' : 'Сохраните в файл'}</small>
+  ${space}${btn('help', CircleHelp, '', 'desktop', 'Справка')}
+  ${btn('import', Upload, '<span class="caption">Импорт</span>', 'bordered', 'Импорт SVG, DXF или проекта')}
+  ${btn('export', Download, '<span class="caption">Экспорт</span>', 'primary', 'Экспорт')}
+  ${btn('settings', SlidersHorizontal, '', 'mobile', 'Параметры')}`
 }
-function pieceIcon(q){
-  const shapes=['M6 3 18 9v12L6 15Z','M2 12 12 6l10 6-10 6Z','M5 9 19 3v12L5 21Z']
+function pieceIcon(q) {
+  const shapes = ['M6 3 18 9v12L6 15Z', 'M2 12 12 6l10 6-10 6Z', 'M5 9 19 3v12L5 21Z']
   return `<svg class="partIcon" viewBox="0 0 24 24"><path d="${shapes[q.axis]}" transform="translate(1,1)" fill="#b27c48" stroke="#82562e" stroke-linejoin="round"/><path d="${shapes[q.axis]}" stroke="#9e6938" fill="#f5d4a6" stroke-linejoin="round"/></svg>`
 }
-function sidebar(){
-  tree.innerHTML=`<div class="block">
-  ${head('<div class="row">Детали <span class="count">'+parts.length+'</span></div>',btn('tree',X,'','mobile tree','Закрыть'))}
-  <div><div class="item root ${active?'':'active'}">${btn('root',Box,'Вся сборка','pick')}</div>
-  <div class="treeList">${parts.map(q=>`<div class="item ${active===q.id?'active':''} ${q.hidden?'mute':''}">
-    ${btn('part:'+q.id,null,pieceIcon(q)+'<span>'+esc(q.name)+'</span>','pick',q.name+' · '+q.w+' × '+q.h+' мм')}
-    ${q.warnings.length?'<span class="warn">!</span>':''}${tool('eye:'+q.id,q.hidden?EyeOff:Eye,q.hidden?'Показать':'Скрыть только в 3D')}</div>`).join('')}</div></div>
-  ${btn('add',Plus,'Добавить деталь','full add')}</div>
-  <div class="block group">${btn('templates',LayoutGrid,'Шаблоны') +btn('file',FolderOpen,'Проект')+btn('help',BookOpen,'Как работать')}</div>`
+function sidebar() {
+  tree.innerHTML = `<div class="block">
+  ${head('<div class="row">Детали <span class="count">' + parts.length + '</span></div>', btn('tree', X, '', 'mobile tree', 'Закрыть'))}
+  <div><div class="item root ${active ? '' : 'active'}">${btn('root', Box, 'Вся сборка', 'pick')}</div>
+  <div class="treeList">${parts
+    .map(
+      (q) => `<div class="item ${active === q.id ? 'active' : ''} ${q.hidden ? 'mute' : ''}">
+    ${btn('part:' + q.id, null, pieceIcon(q) + '<span>' + esc(q.name) + '</span>', 'pick', q.name + ' · ' + q.w + ' × ' + q.h + ' мм')}
+    ${q.warnings.length ? '<span class="warn">!</span>' : ''}${tool('eye:' + q.id, q.hidden ? EyeOff : Eye, q.hidden ? 'Показать' : 'Скрыть только в 3D')}</div>`,
+    )
+    .join('')}</div></div>
+  ${btn('add', Plus, 'Добавить деталь', 'full add')}</div>
+  <div class="block group">${btn('templates', LayoutGrid, 'Шаблоны') + btn('file', FolderOpen, 'Проект') + btn('help', BookOpen, 'Как работать')}</div>`
 }
-const globalFields=()=>block('Материал',`<div class="row"><div class="wood"></div>Берёзовая фанера</div>
-${seg([['thick:3','3 мм',p.t===3],['thick:4','4 мм',p.t===4]])}
-${field('Толщина','t',p.t,1,12,.05)}${field('Ширина реза','kerf',p.kerf,0,.8,.01)}`)
-const quality=()=>block('Соединения',toggle('Шипы и пазы','joints',p.joints)+(p.joints?field('Ширина шипа','pitch',p.pitch,3,80,.5):'')+field('Допуск на стык','fit',p.fit,0,.8,.01)+field('Мин. перемычка','weak',p.weak,.5,12,.1))
-function properties(){
-  const q=selected(),c=currentCut()
-  let html=''
-  if(mode==='sheet'){
-    html+=block('Рабочее поле',field('Ширина','sheetW',p.sheetW,50,5000,1)+field('Высота','sheetH',p.sheetH,50,5000,1)+
-      (layoutError?`<span class="warn">${esc(layoutError)}</span>`:`<b>Лист ${sheet+1} из ${sheets.length}</b><small>Зазор 4 мм · без поворота деталей</small>`)+
-      btn('export',Download,'Экспорт раскроя','full primary'))
-    if(q)html+=block('Выбрано',head(esc(q.name))+btn('edit',Pencil,'К контуру','bordered'))
-    html+=globalFields()
-  }else if(!q){
-    const regular=!['blank','bend','hinge'].includes(p.type)
-    if(regular)html+=block('Габариты сборки',field('Ширина','w',p.w,60,2000,1)+field('Глубина','d',p.d,50,2000,1)+field('Высота','h',p.h,40,2000,1))
-    else if(p.type==='hinge')html+=block('Осевая петля',field('Ширина','w',p.w,70,1000,1)+field('Длина створки','d',p.d,55,1000,1)+field('Отверстие Ø','bore',p.bore,1,12,.1)+field('Угол','angle',p.angle,0,180,1,'°')+'<small>Вставьте сквозную ось через четыре проушины. Ось приобретается отдельно. Угол влияет только на 3D и STL.</small>')
-    else html+=block('',btn('add',Plus,'Новая панель','bordered full')+btn('edit',Pencil,'Редактировать контур','bordered full'))
-    html+=globalFields()
-    if(regular)html+=block('Конструкция',field('Перегородки','cols',p.cols,0,10,1,'шт')+field(p.type==='shelf'?'Полки':'Разделители','rows',p.rows,0,10,1,'шт')+(p.type==='shelf'?'':toggle('Ручки','handle',p.handle)+toggle('Крышка','lid',p.lid)))
-    html+=quality()
-  }else{
-    html+=block('',`<div class="row">${pieceIcon(q)}${textField('q.name',q.name)}${tool('duplicate',Copy,'Дублировать')+tool('remove',Trash2,'Удалить деталь')}</div>`+
-      (mode==='model'?btn('edit',Pencil,'Редактировать контур','full bordered')+btn('attach',Magnet,'Пристыковать панель','full primary'):btn('model',Box,'К сборке','bordered full')))
-    if(mode==='shape'){
-      html+=block('Вырезы · '+q.cuts.length,`<div class="row">${tool('hole:circle',Circle,'Круг',interaction==='circle')+tool('hole:rect',Square,'Прямоугольник',interaction==='rect')+tool('hole:slot',RectangleHorizontal,'Скруглённый паз',interaction==='slot')+tool('hole:path',Pentagon,'Многоугольник',interaction==='path')}</div>`+
-      (interaction!=='select'&&interaction!=='pan'?`<small>${interaction==='path'?'Щёлкайте по вершинам. Enter замкнёт контур.':'Щёлкните в центре выреза. Затем задайте точный размер.'}</small>`:'')+
-      (interaction==='path'?btn('finish',Check,'Замкнуть','bordered'):'')+
-      (c?c.auto?(p.type==='hinge'?field('Отверстие Ø','bore',p.bore,1,12):toggle('Ручки','handle',p.handle)):(c.kind==='path'?'<small>Перетаскивайте многоугольник мышью.</small>':
-       field('Центр X','c.x',c.x,-5000,5000)+field('Центр Y','c.y',c.y,-5000,5000)+field(c.kind==='circle'?'Диаметр':'Ширина','c.w',c.w,.5,5000)+(c.kind==='circle'?'':field('Высота','c.h',c.h,.5,5000)))+btn('deleteCut',Trash2,'Удалить вырез','bordered warn'):'')+
-       q.cuts.map((v,i)=>btn('cut:'+i,null,({circle:'Круг',slot:'Паз',rect:'Прямоугольник',path:'Многоугольник'})[v.kind]+' '+(i+1),cut===i?'active':'bordered')).join(''))
+const globalFields = () =>
+  block(
+    'Материал',
+    `<div class="row"><div class="wood"></div>Берёзовая фанера</div>
+${seg([
+  ['thick:3', '3 мм', p.t === 3],
+  ['thick:4', '4 мм', p.t === 4],
+])}
+${field('Толщина', 't', p.t, 1, 12, 0.05)}${field('Ширина реза', 'kerf', p.kerf, 0, 0.8, 0.01)}`,
+  )
+const quality = () =>
+  block(
+    'Соединения',
+    toggle('Шипы и пазы', 'joints', p.joints) +
+      (p.joints ? field('Ширина шипа', 'pitch', p.pitch, 3, 80, 0.5) : '') +
+      field('Допуск на стык', 'fit', p.fit, 0, 0.8, 0.01) +
+      field('Мин. перемычка', 'weak', p.weak, 0.5, 12, 0.1),
+  )
+function properties() {
+  const q = selected(),
+    c = currentCut()
+  let html = ''
+  if (mode === 'sheet') {
+    html += block(
+      'Рабочее поле',
+      field('Ширина', 'sheetW', p.sheetW, 50, 5000, 1) +
+        field('Высота', 'sheetH', p.sheetH, 50, 5000, 1) +
+        (layoutError
+          ? `<span class="warn">${esc(layoutError)}</span>`
+          : `<b>Лист ${sheet + 1} из ${sheets.length}</b><small>Зазор 4 мм · без поворота деталей</small>`) +
+        btn('export', Download, 'Экспорт раскроя', 'full primary'),
+    )
+    if (q) html += block('Выбрано', head(esc(q.name)) + btn('edit', Pencil, 'К контуру', 'bordered'))
+    html += globalFields()
+  } else if (!q) {
+    const regular = !['blank', 'bend', 'hinge'].includes(p.type)
+    if (regular)
+      html += block(
+        'Габариты сборки',
+        field('Ширина', 'w', p.w, 60, 2000, 1) +
+          field('Глубина', 'd', p.d, 50, 2000, 1) +
+          field('Высота', 'h', p.h, 40, 2000, 1),
+      )
+    else if (p.type === 'hinge')
+      html += block(
+        'Осевая петля',
+        field('Ширина', 'w', p.w, 70, 1000, 1) +
+          field('Длина створки', 'd', p.d, 55, 1000, 1) +
+          field('Отверстие Ø', 'bore', p.bore, 1, 12, 0.1) +
+          field('Угол', 'angle', p.angle, 0, 180, 1, '°') +
+          '<small>Вставьте сквозную ось через четыре проушины. Ось приобретается отдельно. Угол влияет только на 3D и STL.</small>',
+      )
+    else
+      html += block(
+        '',
+        btn('add', Plus, 'Новая панель', 'bordered full') +
+          btn('edit', Pencil, 'Редактировать контур', 'bordered full'),
+      )
+    html += globalFields()
+    if (regular)
+      html += block(
+        'Конструкция',
+        field('Перегородки', 'cols', p.cols, 0, 10, 1, 'шт') +
+          field(p.type === 'shelf' ? 'Полки' : 'Разделители', 'rows', p.rows, 0, 10, 1, 'шт') +
+          (p.type === 'shelf'
+            ? ''
+            : toggle('Ручки', 'handle', p.handle) + toggle('Крышка', 'lid', p.lid)),
+      )
+    html += quality()
+  } else {
+    html += block(
+      '',
+      `<div class="row">${pieceIcon(q)}${textField('q.name', q.name)}${tool('duplicate', Copy, 'Дублировать') + tool('remove', Trash2, 'Удалить деталь')}</div>` +
+        (mode === 'model'
+          ? btn('edit', Pencil, 'Редактировать контур', 'full bordered') +
+            btn('attach', Magnet, 'Пристыковать панель', 'full primary')
+          : btn('model', Box, 'К сборке', 'bordered full')),
+    )
+    if (mode === 'shape') {
+      html += block(
+        'Вырезы · ' + q.cuts.length,
+        `<div class="row">${tool('hole:circle', Circle, 'Круг', interaction === 'circle') + tool('hole:rect', Square, 'Прямоугольник', interaction === 'rect') + tool('hole:slot', RectangleHorizontal, 'Скруглённый паз', interaction === 'slot') + tool('hole:path', Pentagon, 'Многоугольник', interaction === 'path')}</div>` +
+          (interaction !== 'select' && interaction !== 'pan'
+            ? `<small>${interaction === 'path' ? 'Щёлкайте по вершинам. Enter замкнёт контур.' : 'Щёлкните в центре выреза. Затем задайте точный размер.'}</small>`
+            : '') +
+          (interaction === 'path' ? btn('finish', Check, 'Замкнуть', 'bordered') : '') +
+          (c
+            ? c.auto
+              ? p.type === 'hinge'
+                ? field('Отверстие Ø', 'bore', p.bore, 1, 12)
+                : toggle('Ручки', 'handle', p.handle)
+              : (c.kind === 'path'
+                  ? '<small>Перетаскивайте многоугольник мышью.</small>'
+                  : field('Центр X', 'c.x', c.x, -5000, 5000) +
+                    field('Центр Y', 'c.y', c.y, -5000, 5000) +
+                    field(c.kind === 'circle' ? 'Диаметр' : 'Ширина', 'c.w', c.w, 0.5, 5000) +
+                    (c.kind === 'circle' ? '' : field('Высота', 'c.h', c.h, 0.5, 5000))) +
+                btn('deleteCut', Trash2, 'Удалить вырез', 'bordered warn')
+            : '') +
+          q.cuts
+            .map((v, i) =>
+              btn(
+                'cut:' + i,
+                null,
+                { circle: 'Круг', slot: 'Паз', rect: 'Прямоугольник', path: 'Многоугольник' }[v.kind] +
+                  ' ' +
+                  (i + 1),
+                cut === i ? 'active' : 'bordered',
+              ),
+            )
+            .join(''),
+      )
     }
-    html+=block('Размер детали',field('Ширина','q.w',q.w,1,5000)+field('Высота','q.h',q.h,1,5000)+(q.outline?'':field('Скругление','q.r',q.r,0,Math.min(q.w,q.h)/2))+
-      `<small>Внутренних контуров · ${q.cnt}<br>Вырезов под стыки · ${q.notches.length}</small>`)
-    if(mode==='model')html+=block('Положение',seg(names.map((_,i)=>['axis:'+i,['YZ','XZ','XY'][i],q.axis===i]))+q.pos.map((v,i)=>field('XYZ'[i],'pos.'+i,v,-5000,5000)).join('')+btn('resetPart',RotateCcw,'Сбросить изменения','bordered'))
-    html+=block('Гибка',toggle('Гибкая петля','bend',!!q.bend)+(q.bend?field('Угол','b.angle',q.bend.angle,5,180,1,'°')+field('Радиус','b.radius',q.bend.radius,3,500)+field('Шаг прорезей','b.step',q.bend.step,1,15)+field('Перемычка','b.bridge',q.bend.bridge,1,10)+'<small>Проверьте гиб на образце. Стыки с этой панелью вручную.</small>':''))
-    if(q.warnings.length)html+=block('Проверка',q.warnings.map(s=>`<div class="warn">${s}</div>`).join(''))
-    html+=block('',btn('root',Settings2,'Параметры сборки','bordered full'))
+    html += block(
+      'Размер детали',
+      field('Ширина', 'q.w', q.w, 1, 5000) +
+        field('Высота', 'q.h', q.h, 1, 5000) +
+        (q.outline ? '' : field('Скругление', 'q.r', q.r, 0, Math.min(q.w, q.h) / 2)) +
+        `<small>Внутренних контуров · ${q.cnt}<br>Вырезов под стыки · ${q.notches.length}</small>`,
+    )
+    if (mode === 'model')
+      html += block(
+        'Положение',
+        seg(names.map((_, i) => ['axis:' + i, ['YZ', 'XZ', 'XY'][i], q.axis === i])) +
+          q.pos.map((v, i) => field('XYZ'[i], 'pos.' + i, v, -5000, 5000)).join('') +
+          btn('resetPart', RotateCcw, 'Сбросить изменения', 'bordered'),
+      )
+    html += block(
+      'Гибка',
+      toggle('Гибкая петля', 'bend', !!q.bend) +
+        (q.bend
+          ? field('Угол', 'b.angle', q.bend.angle, 5, 180, 1, '°') +
+            field('Радиус', 'b.radius', q.bend.radius, 3, 500) +
+            field('Шаг прорезей', 'b.step', q.bend.step, 1, 15) +
+            field('Перемычка', 'b.bridge', q.bend.bridge, 1, 10) +
+            '<small>Проверьте гиб на образце. Стыки с этой панелью вручную.</small>'
+          : ''),
+    )
+    if (q.warnings.length)
+      html += block('Проверка', q.warnings.map((s) => `<div class="warn">${s}</div>`).join(''))
+    html += block('', btn('root', Settings2, 'Параметры сборки', 'bordered full'))
   }
-  inspector.innerHTML=block('',head(mode==='sheet'?'Раскрой':q?'Деталь':'Параметры',btn('settings',X,'','mobile','Закрыть')+'<small class="optional">мм</small>'))+html
+  inspector.innerHTML =
+    block(
+      '',
+      head(
+        mode === 'sheet' ? 'Раскрой' : q ? 'Деталь' : 'Параметры',
+        btn('settings', X, '', 'mobile', 'Закрыть') + '<small class="optional">мм</small>',
+      ),
+    ) + html
 }
 
-
-function controls(){
-  const model=mode==='model',shape=mode==='shape'
-  $('#switcher').innerHTML=`<div class="float">${[['model',Box,'Сборка'],['shape',Waypoints,'Контур'],['sheet',LayoutGrid,'Раскрой']].map(([a,i,s])=>btn(a,i,s,mode===a?'on':'')).join('')}</div>`
-  $('#tools').innerHTML=`<div class="float">${tool('select',MousePointer2,'Выбор · V',interaction==='select')+tool('pan',Hand,'Перемещение · H',interaction==='pan')+sep}
-   ${model?tool('dims',Ruler,'Размеры',view.dimensions)+tool('explode',UnfoldHorizontal,'Разнести детали',exploding)+tool('rotate',RotateCw,'Повернуть на 90°')+sep+tool('add',Plus,'Добавить деталь'):
-    shape?tool('hole:circle',Circle,'Круг',interaction==='circle')+tool('hole:rect',Square,'Прямоугольник',interaction==='rect')+tool('hole:slot',RectangleHorizontal,'Паз',interaction==='slot')+tool('hole:path',Pentagon,'Многоугольник',interaction==='path')+tool('outline',Waypoints,'Нарисовать внешний контур',interaction==='outline'):tool('export',Download,'Экспорт листа')}
+function controls() {
+  const model = mode === 'model',
+    shape = mode === 'shape'
+  $('#switcher').innerHTML = `<div class="float">${[
+    ['model', Box, 'Сборка'],
+    ['shape', Waypoints, 'Контур'],
+    ['sheet', LayoutGrid, 'Раскрой'],
+  ]
+    .map(([a, i, s]) => btn(a, i, s, mode === a ? 'on' : ''))
+    .join('')}</div>`
+  $('#tools').innerHTML =
+    `<div class="float">${tool('select', MousePointer2, 'Выбор · V', interaction === 'select') + tool('pan', Hand, 'Перемещение · H', interaction === 'pan') + sep}
+   ${
+     model
+       ? tool('dims', Ruler, 'Размеры', view.dimensions) +
+         tool('explode', UnfoldHorizontal, 'Разнести детали', exploding) +
+         tool('rotate', RotateCw, 'Повернуть на 90°') +
+         sep +
+         tool('add', Plus, 'Добавить деталь')
+       : shape
+         ? tool('hole:circle', Circle, 'Круг', interaction === 'circle') +
+           tool('hole:rect', Square, 'Прямоугольник', interaction === 'rect') +
+           tool('hole:slot', RectangleHorizontal, 'Паз', interaction === 'slot') +
+           tool('hole:path', Pentagon, 'Многоугольник', interaction === 'path') +
+           tool('outline', Waypoints, 'Нарисовать внешний контур', interaction === 'outline')
+         : tool('export', Download, 'Экспорт листа')
+   }
    </div>`
-  const az=view.az,el=view.el
-  const axes=[[Math.cos(az),Math.sin(az)*Math.sin(el),'#e0623b','X'],[0,-Math.cos(el),'#45926d','Y'],[-Math.sin(az),Math.cos(az)*Math.sin(el),'#5386c5','Z']]
-  $('#hud').innerHTML=`<div class="float zoom">${tool('out',Minus,'Уменьшить')}<span id="percent">${Math.round((model?view.zoom:zoom2)*100)}%</span>${tool('in',Plus,'Увеличить')+sep+tool('fit',Maximize2,'Вписать · F')}</div>
-   ${model?`<svg class="axis" width="82" height="82" viewBox="-41 -41 82 82">${axes.map(([x,y,c,s])=>`<path d="M0 0L${x*25} ${y*25}" stroke="${c}" stroke-width="2.3" stroke-linecap="round"/><text x="${x*34}" y="${y*34+4}" fill="${c}" text-anchor="middle">${s}</text>`).join('')}<circle r="3.5" fill="#656e77"/></svg>`:''}
-   ${model&&exploding?`<label class="float spread">Разнос<input id="spread" type="range" value="${view.spread*100}" min="0" max="120"></label>`:''}
-   ${!model?`<div class="float info">${shape?(['path','outline'].includes(interaction)?btn('finish',Check,'Замкнуть · '+draft.length,'primary'):btn('editName',Pencil,esc(selected().name))):btn('prev',null,'‹','', 'Назад',!sheet)+'Лист '+(sheet+1)+' / '+sheets.length+btn('next',null,'›','','Вперёд',sheet+1>=sheets.length)}</div>`:''}`
+  const az = view.az,
+    el = view.el
+  const axes = [
+    [Math.cos(az), Math.sin(az) * Math.sin(el), '#e0623b', 'X'],
+    [0, -Math.cos(el), '#45926d', 'Y'],
+    [-Math.sin(az), Math.cos(az) * Math.sin(el), '#5386c5', 'Z'],
+  ]
+  $('#hud').innerHTML =
+    `<div class="float zoom">${tool('out', Minus, 'Уменьшить')}<span id="percent">${Math.round((model ? view.zoom : zoom2) * 100)}%</span>${tool('in', Plus, 'Увеличить') + sep + tool('fit', Maximize2, 'Вписать · F')}</div>
+   ${model ? `<svg class="axis" width="82" height="82" viewBox="-41 -41 82 82">${axes.map(([x, y, c, s]) => `<path d="M0 0L${x * 25} ${y * 25}" stroke="${c}" stroke-width="2.3" stroke-linecap="round"/><text x="${x * 34}" y="${y * 34 + 4}" fill="${c}" text-anchor="middle">${s}</text>`).join('')}<circle r="3.5" fill="#656e77"/></svg>` : ''}
+   ${model && exploding ? `<label class="float spread">Разнос<input id="spread" type="range" value="${view.spread * 100}" min="0" max="120"></label>` : ''}
+   ${!model ? `<div class="float info">${shape ? (['path', 'outline'].includes(interaction) ? btn('finish', Check, 'Замкнуть · ' + draft.length, 'primary') : btn('editName', Pencil, esc(selected().name))) : btn('prev', null, '‹', '', 'Назад', !sheet) + 'Лист ' + (sheet + 1) + ' / ' + sheets.length + btn('next', null, '›', '', 'Вперёд', sheet + 1 >= sheets.length)}</div>` : ''}`
 }
-function status(){
-  const warnings=parts.filter(q=>q.warnings.length)
-  const cnt=parts.reduce((s,q)=>s+q.cnt,0),len=parts.reduce((s,q)=>s+q.len,0)
-  $('footer').innerHTML=`<span class="row">${icon(Layers)} Деталей · ${parts.length}</span>${sep}<span>Вырезов · ${cnt}</span><span class="optional">Рез · ${(len/1000).toFixed(2)} м</span>
-   ${space}<span class="desktop mute">${mode==='model'?'ЛКМ — вращение　 ПКМ — сдвиг　 Колесо — масштаб':mode==='sheet'?'Выберите деталь на листе':'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
-   ${btn('check',warnings.length||layoutError?TriangleAlert:ShieldCheck,warnings.length||layoutError?'Проверить · '+(warnings.length+Number(!!layoutError)):'Проверка пройдена',warnings.length||layoutError?'warn':'good')}`
+function status() {
+  const warnings = parts.filter((q) => q.warnings.length)
+  const cnt = parts.reduce((s, q) => s + q.cnt, 0),
+    len = parts.reduce((s, q) => s + q.len, 0)
+  $('footer').innerHTML =
+    `<span class="row">${icon(Layers)} Деталей · ${parts.length}</span>${sep}<span>Вырезов · ${cnt}</span><span class="optional">Рез · ${(len / 1000).toFixed(2)} м</span>
+   ${space}<span class="desktop mute">${mode === 'model' ? 'ЛКМ — вращение　 ПКМ — сдвиг　 Колесо — масштаб' : mode === 'sheet' ? 'Выберите деталь на листе' : 'ЛКМ — выбор　 ПКМ — сдвиг'}</span>${space}
+   ${btn('check', warnings.length || layoutError ? TriangleAlert : ShieldCheck, warnings.length || layoutError ? 'Проверить · ' + (warnings.length + Number(!!layoutError)) : 'Проверка пройдена', warnings.length || layoutError ? 'warn' : 'good')}`
 }
-function ui(){
-  header();sidebar();properties();controls();status();draw()
+function ui() {
+  header()
+  sidebar()
+  properties()
+  controls()
+  status()
+  draw()
 }
-function draw(fast=false){
-  const model=mode==='model'
-  canvas.hidden=!model;flat.hidden=model;$('#labels').hidden=!model
-  if(!model)return drawFlat()
-  const w=canvas.clientWidth,h=canvas.clientHeight
-  if(!w||!h)return
-  const ratio=Math.min(fast?.65:Math.min(1.6,Math.max(1.2,devicePixelRatio)),Math.sqrt((fast?165000:1450000)/(w*h)))
-  canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
-  scene=render(canvas,items,p,view,active,ratio,fast)
-  $('#labels').innerHTML=scene.labels.map(a=>`<span class="dim" style="left:${a.x}px;top:${a.y}px">${a.value}</span>`).join('')+
-    (!items.length?'<span class="dim" style="top:50%;left:50%">Добавьте или покажите деталь</span>':'')
+function draw(fast = false) {
+  const model = mode === 'model'
+  canvas.hidden = !model
+  flat.hidden = model
+  $('#labels').hidden = !model
+  if (!model) return drawFlat()
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight
+  if (!w || !h) return
+  const ratio = Math.min(
+    fast ? 0.65 : Math.min(1.6, Math.max(1.2, devicePixelRatio)),
+    Math.sqrt((fast ? 165000 : 1450000) / (w * h)),
+  )
+  canvas.width = Math.round(w * ratio)
+  canvas.height = Math.round(h * ratio)
+  scene = render(canvas, items, p, view, active, ratio, fast)
+  $('#labels').innerHTML =
+    scene.labels
+      .map((a) => `<span class="dim" style="left:${a.x}px;top:${a.y}px">${a.value}</span>`)
+      .join('') +
+    (!items.length
+      ? '<span class="dim" style="top:50%;left:50%">Добавьте или покажите деталь</span>'
+      : '')
 }
-let coord={x:0,y:0,scale:1}
-function drawFlat(){
-  const shape=mode==='shape',q=selected(),w=shape?q.w:p.sheetW,h=shape?q.h:p.sheetH
-  const W=flat.clientWidth,H=flat.clientHeight
-  const scale=Math.max(.001,Math.min(W*.77/w,H*.66/h)*zoom2)
-  const x=(W-w*scale)/2+offset2[0],y=(H-h*scale)/2+offset2[1]
-  coord={x,y,scale}
-  const flip=q?.axis!==1
-  const path=(g,cls,extra='')=>`<path d="${pathData(g)}" class="${cls}" ${extra}/>`
-  const risk=q=>(shape?q.risks:q.flatRisks).map(g=>path([g],'','fill="#f33" stroke="#e22" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"')).join('')
-  let html=''
-  if(shape){
-    html=`<g transform="${flip?'translate(0 '+h+') scale(1 -1)':''}"><rect width="${w}" height="${h}" fill="none" stroke="#9ba4ae" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>
-    ${path(q.paths,'shape')+risk(q)}
-    ${q.cuts.map((c,i)=>path([cutPath(c)],'hit '+(cut===i?'current':''),'data-cut="'+i+'"')).join('')}
-    ${draft.length?`<polyline points="${draft.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#eb551c" stroke-width="2" vector-effect="non-scaling-stroke"/>${draft.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${4/scale}" fill="#e85217"/>`).join('')}`:''}</g>`
-  }else{
-    html=`<rect width="${w}" height="${h}" fill="white" stroke="#aab3bc" vector-effect="non-scaling-stroke"/>`+
-    (sheets[sheet]||[]).map(({q,x,y})=>`<g transform="translate(${x} ${y})">${path(q.flatTool,'shape '+(active===q.id?'selected':''),'data-select="'+q.id+'"')+risk(q)}</g>`).join('')
+let coord = { x: 0, y: 0, scale: 1 }
+function drawFlat() {
+  const shape = mode === 'shape',
+    q = selected(),
+    w = shape ? q.w : p.sheetW,
+    h = shape ? q.h : p.sheetH
+  const W = flat.clientWidth,
+    H = flat.clientHeight
+  const scale = Math.max(0.001, Math.min((W * 0.77) / w, (H * 0.66) / h) * zoom2)
+  const x = (W - w * scale) / 2 + offset2[0],
+    y = (H - h * scale) / 2 + offset2[1]
+  coord = { x, y, scale }
+  const flip = q?.axis !== 1
+  const path = (g, cls, extra = '') => `<path d="${pathData(g)}" class="${cls}" ${extra}/>`
+  const risk = (q) =>
+    (shape ? q.risks : q.flatRisks)
+      .map((g) =>
+        path(
+          [g],
+          '',
+          'fill="#f33" stroke="#e22" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"',
+        ),
+      )
+      .join('')
+  let html = ''
+  if (shape) {
+    html = `<g transform="${flip ? 'translate(0 ' + h + ') scale(1 -1)' : ''}"><rect width="${w}" height="${h}" fill="none" stroke="#9ba4ae" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>
+    ${path(q.paths, 'shape') + risk(q)}
+    ${q.cuts.map((c, i) => path([cutPath(c)], 'hit ' + (cut === i ? 'current' : ''), 'data-cut="' + i + '"')).join('')}
+    ${draft.length ? `<polyline points="${draft.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#eb551c" stroke-width="2" vector-effect="non-scaling-stroke"/>${draft.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${4 / scale}" fill="#e85217"/>`).join('')}` : ''}</g>`
+  } else {
+    html =
+      `<rect width="${w}" height="${h}" fill="white" stroke="#aab3bc" vector-effect="non-scaling-stroke"/>` +
+      (sheets[sheet] || [])
+        .map(
+          ({ q, x, y }) =>
+            `<g transform="translate(${x} ${y})">${path(q.flatTool, 'shape ' + (active === q.id ? 'selected' : ''), 'data-select="' + q.id + '"') + risk(q)}</g>`,
+        )
+        .join('')
   }
-  flat.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(${x} ${y}) scale(${scale})">${html}</g>
-  <text x="${W/2}" y="${y-10}" text-anchor="middle" font-family="Plex" font-size="12" fill="#465465">${w} × ${h} мм</text></svg>`+
-  (mode==='sheet'&&layoutError?`<div class="dim" style="top:50%;left:50%">${esc(layoutError)}</div>`:'')
-  flat.style.cursor=['circle','rect','slot','path','outline'].includes(interaction)?'crosshair':interaction==='pan'?'grab':'default'
+  flat.innerHTML =
+    `<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(${x} ${y}) scale(${scale})">${html}</g>
+  <text x="${W / 2}" y="${y - 10}" text-anchor="middle" font-family="Plex" font-size="12" fill="#465465">${w} × ${h} мм</text></svg>` +
+    (mode === 'sheet' && layoutError
+      ? `<div class="dim" style="top:50%;left:50%">${esc(layoutError)}</div>`
+      : '')
+  flat.style.cursor = ['circle', 'rect', 'slot', 'path', 'outline'].includes(interaction)
+    ? 'crosshair'
+    : interaction === 'pan'
+      ? 'grab'
+      : 'default'
 }
-function openAdd(){
-  const q=selected()
-  modal('Добавить деталь',(q?entry('attach',Magnet,'Пристыковать к детали',esc(q.name)):'')+
-    entry('new:1',Layers,'Горизонтальная панель','Основание или полка')+
-    entry('new:2',Square,'Вертикальная панель','Стенка в плоскости XY')+
-    entry('new:0',Cuboid,'Поперечная панель','Перегородка в плоскости YZ')+
-    entry('new:bend',UnfoldHorizontal,'Гибкая панель','Гиб с прорезями')+
-    entry('import',Upload,'Импорт контура','SVG или DXF'))
+function openAdd() {
+  const q = selected()
+  modal(
+    'Добавить деталь',
+    (q ? entry('attach', Magnet, 'Пристыковать к детали', esc(q.name)) : '') +
+      entry('new:1', Layers, 'Горизонтальная панель', 'Основание или полка') +
+      entry('new:2', Square, 'Вертикальная панель', 'Стенка в плоскости XY') +
+      entry('new:0', Cuboid, 'Поперечная панель', 'Перегородка в плоскости YZ') +
+      entry('new:bend', UnfoldHorizontal, 'Гибкая панель', 'Гиб с прорезями') +
+      entry('import', Upload, 'Импорт контура', 'SVG или DXF'),
+  )
 }
-function openExport(){
-  const err=parts.some(q=>q.warnings.length)
-  modal('Экспорт',`<small>${parts.length} дет. · ${p.t} мм · компенсация реза ${p.kerf} мм</small>`+
-   (err?btn('check',TriangleAlert,'Проверьте слабые места','warn'):'')+
-   (layoutError?`<span class="warn">${esc(layoutError)}</span>`:entry('save:svg',FileCode,'SVG · вектор','Лист '+(sheet+1)+' из '+sheets.length+' · 1:1 в мм')+entry('save:dxf',FileDown,'DXF · вектор','Лист '+(sheet+1)+' из '+sheets.length+' · замкнутые полилинии'))+
-   (sheets.length>1?entry('sheet',LayoutGrid,'Выбрать лист','Для каждого листа сохраните отдельный файл'):'')+
-   entry('save:stl',FileBox,'STL · сборка','Все детали в сборе, Z вверх, мм')+entry('save:json',FileJson,'Проект Plyform','Редактируемая копия со всеми деталями')+
-   '<small>Скрытые детали тоже экспортируются. Отключите повторную компенсацию в программе станка.</small>')
+function openExport() {
+  const err = parts.some((q) => q.warnings.length)
+  modal(
+    'Экспорт',
+    `<small>${parts.length} дет. · ${p.t} мм · компенсация реза ${p.kerf} мм</small>` +
+      (err ? btn('check', TriangleAlert, 'Проверьте слабые места', 'warn') : '') +
+      (layoutError
+        ? `<span class="warn">${esc(layoutError)}</span>`
+        : entry(
+            'save:svg',
+            FileCode,
+            'SVG · вектор',
+            'Лист ' + (sheet + 1) + ' из ' + sheets.length + ' · 1:1 в мм',
+          ) +
+          entry(
+            'save:dxf',
+            FileDown,
+            'DXF · вектор',
+            'Лист ' + (sheet + 1) + ' из ' + sheets.length + ' · замкнутые полилинии',
+          )) +
+      (sheets.length > 1
+        ? entry('sheet', LayoutGrid, 'Выбрать лист', 'Для каждого листа сохраните отдельный файл')
+        : '') +
+      entry('save:stl', FileBox, 'STL · сборка', 'Все детали в сборе, Z вверх, мм') +
+      entry('save:json', FileJson, 'Проект Plyform', 'Редактируемая копия со всеми деталями') +
+      entry(
+        'gauge',
+        Ruler,
+        'Калибр · SVG',
+        'Семь пазов от ' +
+          round(p.t - 0.15) +
+          ' до ' +
+          round(p.t + 0.15) +
+          ' мм с шагом 0,05 мм. Отверстие у самого узкого паза.',
+      ) +
+      '<small>Скрытые детали тоже экспортируются. Отключите повторную компенсацию в программе станка.</small>',
+  )
 }
-function download(ext){
-  if(!parts.length&&ext!=='json')throw Error('Добавьте деталь')
-  const vector=['svg','dxf'].includes(ext)
-  const data=vector?(ext==='svg'?svg:dxf)(sheets[sheet],p.sheetW,p.sheetH):ext==='stl'?stl(parts,p.t):JSON.stringify(p,null,2)
-  const link=document.createElement('a')
-  link.download=p.name.replace(/[^\p{L}\p{N} _-]/gu,'_')+(vector?'-'+(sheet+1):'')+'.'+ext
-  link.href=URL.createObjectURL(new Blob([data],{type:ext==='svg'?'image/svg+xml':'application/octet-stream'}))
-  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+function download(ext) {
+  if (!parts.length && ext !== 'json') throw Error('Добавьте деталь')
+  const vector = ['svg', 'dxf'].includes(ext)
+  const data = vector
+    ? (ext === 'svg' ? svg : dxf)(sheets[sheet], p.sheetW, p.sheetH)
+    : ext === 'stl'
+      ? stl(parts, p.t)
+      : JSON.stringify(p, null, 2)
+  saveFile(data, p.name + (vector ? '-' + (sheet + 1) : ''), ext)
 }
-function addPart(q){
-  change(()=>{p.extra.push(q);active=q.id;mode='model';cut=-1;resetView()})
+function saveFile(data, name, ext) {
+  const link = document.createElement('a')
+  link.download = name.replace(/[^\p{L}\p{N} _-]/gu, '_') + '.' + ext
+  link.href = URL.createObjectURL(
+    new Blob([data], { type: ext === 'svg' ? 'image/svg+xml' : 'application/octet-stream' }),
+  )
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
-function freePosition(){return [Math.max(-12,...parts.map(a=>a.end[0]))+12,0,0]}
-function setCuts(cuts){override(active).cuts=cuts.filter(c=>!c.auto)}
-function deleteCut(){
-  if(!currentCut())return
-  if(currentCut().auto&&p.type==='hinge')return notify('Отверстие задаётся в параметрах петли')
-  change(()=>{
-    if(currentCut().auto)p.handle=false
-    else setCuts(selected().cuts.filter((_,i)=>i!==cut))
-    cut=-1
+function addPart(q) {
+  change(() => {
+    p.extra.push(q)
+    active = q.id
+    mode = 'model'
+    cut = -1
+    resetView()
   })
 }
-function finish(){
-  if(draft.length<3||Math.abs(area(draft))<.25)return notify('Добавьте не менее трёх вершин')
-  const points=draft
-  change(()=>{
-    if(interaction==='outline'){
-      const b=bounds([points])
-      if(b.w<1||b.h<1)throw Error('Слишком маленький контур')
-      const q=selected(),pos=[...q.pos],[u,v]=basis[q.axis]
-      pos[u]+=b.x;pos[v]+=b.y
-      const move=([x,y])=>[round(x-b.x),round(y-b.y)]
-      Object.assign(override(active),{outline:[points.map(move)],w:b.w,h:b.h,pos})
-      setCuts(q.cuts.map(c=>c.points?{...c,points:c.points.map(move)}:{...c,x:c.x-b.x,y:c.y-b.y}))
-    }else{
-      cut=selected().cuts.length;setCuts([...selected().cuts,{kind:'path',points}])
+function freePosition() {
+  return [Math.max(-12, ...parts.map((a) => a.end[0])) + 12, 0, 0]
+}
+function setCuts(cuts) {
+  override(active).cuts = cuts.filter((c) => !c.auto)
+}
+function deleteCut() {
+  if (!currentCut()) return
+  if (currentCut().auto && p.type === 'hinge') return notify('Отверстие задаётся в параметрах петли')
+  change(() => {
+    if (currentCut().auto) p.handle = false
+    else setCuts(selected().cuts.filter((_, i) => i !== cut))
+    cut = -1
+  })
+}
+function finish() {
+  if (draft.length < 3 || Math.abs(area(draft)) < 0.25) return notify('Добавьте не менее трёх вершин')
+  const points = draft
+  change(() => {
+    if (interaction === 'outline') {
+      const b = bounds([points])
+      if (b.w < 1 || b.h < 1) throw Error('Слишком маленький контур')
+      const q = selected(),
+        pos = [...q.pos],
+        [u, v] = basis[q.axis]
+      pos[u] += b.x
+      pos[v] += b.y
+      const move = ([x, y]) => [round(x - b.x), round(y - b.y)]
+      Object.assign(override(active), { outline: [points.map(move)], w: b.w, h: b.h, pos })
+      setCuts(
+        q.cuts.map((c) =>
+          c.points ? { ...c, points: c.points.map(move) } : { ...c, x: c.x - b.x, y: c.y - b.y },
+        ),
+      )
+    } else {
+      cut = selected().cuts.length
+      setCuts([...selected().cuts, { kind: 'path', points }])
     }
-    draft=[];interaction='select'
+    draft = []
+    interaction = 'select'
   })
 }
 
-
-function action(code){
-  const [a,arg]=code.split(':'),q=selected()
-  if(dialog.open)dialog.close()
-  switch(a){
-    case 'tree':tree.classList.toggle('open');inspector.classList.remove('open');break
-    case 'settings':inspector.classList.toggle('open');tree.classList.remove('open');break
-    case 'file':modal('Проект',textField('name',p.name)+entry('templates',FilePlus2,'Новый из шаблона')+entry('import',FolderOpen,'Открыть проект или вектор','JSON, SVG, DXF')+entry('save:json',Save,'Сохранить проект в файл')+entry('help',CircleHelp,'Справка'));break
-    case 'templates':modal('Шаблоны','<small>Шаблон заменит сборку. Вернуться можно через отмену.</small>'+
-      entry('preset:tray',Grid2X2,'Органайзер','Ручки и съёмные перегородки')+
-      entry('preset:box',Box,'Шкатулка','Шесть панелей с шипами')+
-      entry('preset:shelf',LayoutGrid,'Стеллаж','Полки и вертикальные секции')+
-      entry('preset:bend',UnfoldHorizontal,'Гибкая петля','Гнутая заготовка с прорезями')+
-      entry('preset:hinge',Axis3d,'Осевая петля','Две створки и четыре проушины под стержень')+
-      entry('preset:blank',Layers,'Своя конструкция','Начать с одной панели'));break
-    case 'help':modal('Как работать',`<p><b>1. Соберите основу.</b> Выберите шаблон, толщину фанеры и габариты. Для своей сборки нажмите на панель и выберите «Пристыковать панель». Пересечения прямоугольных панелей образуют стыки автоматически.</p>
+function action(code) {
+  const [a, arg] = code.split(':'),
+    q = selected()
+  if (dialog.open) dialog.close()
+  switch (a) {
+    case 'tree':
+      tree.classList.toggle('open')
+      inspector.classList.remove('open')
+      break
+    case 'settings':
+      inspector.classList.toggle('open')
+      tree.classList.remove('open')
+      break
+    case 'file':
+      modal(
+        'Проект',
+        textField('name', p.name) +
+          entry('templates', FilePlus2, 'Новый из шаблона') +
+          entry('import', FolderOpen, 'Открыть проект или вектор', 'JSON, SVG, DXF') +
+          entry('save:json', Save, 'Сохранить проект в файл') +
+          entry('help', CircleHelp, 'Справка'),
+      )
+      break
+    case 'templates':
+      modal(
+        'Шаблоны',
+        '<small>Шаблон заменит сборку. Вернуться можно через отмену.</small>' +
+          entry('preset:tray', Grid2X2, 'Органайзер', 'Ручки и съёмные перегородки') +
+          entry('preset:box', Box, 'Шкатулка', 'Шесть панелей с шипами') +
+          entry('preset:shelf', LayoutGrid, 'Стеллаж', 'Полки и вертикальные секции') +
+          entry('preset:bend', UnfoldHorizontal, 'Гибкая петля', 'Гнутая заготовка с прорезями') +
+          entry('preset:hinge', Axis3d, 'Осевая петля', 'Две створки и четыре проушины под стержень') +
+          entry('preset:blank', Layers, 'Своя конструкция', 'Начать с одной панели'),
+      )
+      break
+    case 'help':
+      modal(
+        'Как работать',
+        `<p><b>1. Соберите основу.</b> Выберите шаблон, толщину фанеры и габариты. Для своей сборки нажмите на панель и выберите «Пристыковать панель». Пересечения прямоугольных панелей образуют стыки автоматически.</p>
     <p><b>2. Измените контур.</b> Добавьте вырез щелчком, перетащите или задайте размеры. Для многоугольника поставьте вершины и нажмите Enter. Esc отменяет рисование. Внешний контур произвольной формы отключает автосоединения этой детали.</p>
     <p><b>3. Проверьте сборку.</b> Красным показаны узкие участки. Для гибкой петли настройте радиус, шаг и угол. Обязательно сделайте пробный рез и гиб.</p>
     <p><b>4. Экспортируйте.</b> Введите измеренную ширину реза. При сохранении SVG и DXF редактор смещает контуры на половину этой ширины. Сохраняйте листы по одному.</p>
-    <small>F — вписать, V — выбор, H — сдвиг, Ctrl+Z — отмена, Ctrl+S — файл проекта. Изменённые вручную размеры и координаты перекрывают параметры шаблона до сброса детали.</small>`);break
-    case 'check':modal('Проверка модели',field('Мин. перемычка','weak',p.weak,.5,12,.1)+
-      (layoutError?entry('sheet',TriangleAlert,'Раскрой',esc(layoutError)):'')+
-      (parts.filter(q=>q.warnings.length).map(q=>entry('risk:'+q.id,TriangleAlert,esc(q.name),q.warnings.join(' · '))).join('')||'<p>Тонких перемычек не обнаружено.</p>')+
-      '<small>Геометрическая оценка ширины материала. Нагрузка, направление волокон, дефекты фанеры и прочность соединений не моделируются.</small>');break
-    case 'preset':tree.classList.remove('open');change(()=>{p=preset(arg);active=null;mode='model';resetView()});break
-    case 'root':select(null,'model');break
-    case 'part':select(arg);break
-    case 'risk':select(arg,'shape');break
-    case 'eye':change(()=>override(arg).hidden=!parts.find(q=>q.id===arg).hidden);break
-    case 'model':select(active,'model');break
-    case 'edit':case 'shape':if(parts.length)select(active||parts[0].id,'shape');else openAdd();break
-    case 'sheet':select(active,'sheet');break
-    case 'prev':case 'next':sheet+=a==='prev'?-1:1;select(null,'sheet');break
-    case 'editName':modal('Название детали',textField('q.name',q.name));break
-    case 'undo':history(undo,redo);break
-    case 'redo':history(redo,undo);break
-    case 'add':openAdd();break
+    <small>F — вписать, V — выбор, H — сдвиг, Ctrl+Z — отмена, Ctrl+S — файл проекта. Изменённые вручную размеры и координаты перекрывают параметры шаблона до сброса детали.</small>` +
+          btn('license', BookOpen, 'О проекте и лицензии', 'bordered'),
+      )
+      break
+    case 'check':
+      modal(
+        'Проверка модели',
+        field('Мин. перемычка', 'weak', p.weak, 0.5, 12, 0.1) +
+          (layoutError ? entry('sheet', TriangleAlert, 'Раскрой', esc(layoutError)) : '') +
+          (parts
+            .filter((q) => q.warnings.length)
+            .map((q) => entry('risk:' + q.id, TriangleAlert, esc(q.name), q.warnings.join(' · ')))
+            .join('') || '<p>Тонких перемычек не обнаружено.</p>') +
+          '<small>Геометрическая оценка ширины материала. Нагрузка, направление волокон, дефекты фанеры и прочность соединений не моделируются.</small>',
+      )
+      break
+    case 'preset':
+      tree.classList.remove('open')
+      change(() => {
+        p = preset(arg)
+        active = null
+        mode = 'model'
+        resetView()
+      })
+      break
+    case 'root':
+      select(null, 'model')
+      break
+    case 'part':
+      select(arg)
+      break
+    case 'risk':
+      select(arg, 'shape')
+      break
+    case 'eye':
+      change(() => (override(arg).hidden = !parts.find((q) => q.id === arg).hidden))
+      break
+    case 'model':
+      select(active, 'model')
+      break
+    case 'edit':
+    case 'shape':
+      if (parts.length) select(active || parts[0].id, 'shape')
+      else openAdd()
+      break
+    case 'sheet':
+      select(active, 'sheet')
+      break
+    case 'prev':
+    case 'next':
+      sheet += a === 'prev' ? -1 : 1
+      select(null, 'sheet')
+      break
+    case 'editName':
+      modal('Название детали', textField('q.name', q.name))
+      break
+    case 'undo':
+      history(undo, redo)
+      break
+    case 'redo':
+      history(redo, undo)
+      break
+    case 'add':
+      openAdd()
+      break
     case 'attach':
-      if(!q)return openAdd()
-      if(q.outline||q.bend)return notify('Для привязки нужна плоская прямоугольная панель')
-      modal('Пристыковать панель','<small>К детали «'+esc(q.name)+'» под углом 90°</small>'+
-      (q.axis===1?['Слева','Сзади','Справа','Спереди']:['По началу ширины','Снизу','По концу ширины','Сверху']).map((s,i)=>entry('snap:'+i,Magnet,s)).join(''));break
-    case 'snap':{
-      const next=snap(q,+arg,p.t,uid())
-      if(parts.some(part=>part.axis===next.axis&&part.pos.every((x,i)=>Math.abs(next.pos[i]-x)<.001)))return notify('Эта кромка уже занята')
-      addPart(next);break
+      if (!q) return openAdd()
+      if (q.outline || q.bend) return notify('Для привязки нужна плоская прямоугольная панель')
+      modal(
+        'Пристыковать панель',
+        '<small>К детали «' +
+          esc(q.name) +
+          '» под углом 90°</small>' +
+          (q.axis === 1
+            ? ['Слева', 'Сзади', 'Справа', 'Спереди']
+            : ['По началу ширины', 'Снизу', 'По концу ширины', 'Сверху']
+          )
+            .map((s, i) => entry('snap:' + i, Magnet, s))
+            .join(''),
+      )
+      break
+    case 'snap': {
+      const next = snap(q, +arg, p.t, uid())
+      if (
+        parts.some(
+          (part) =>
+            part.axis === next.axis && part.pos.every((x, i) => Math.abs(next.pos[i] - x) < 0.001),
+        )
+      )
+        return notify('Эта кромка уже занята')
+      addPart(next)
+      break
     }
-    case 'new':addPart(arg==='bend'?panel(uid(),'Гибкая панель',2,freePosition(),180,110,{bend:{angle:90,radius:30,step:3,bridge:3}}):panel(uid(),names[+arg],+arg,freePosition(),130,85));break
-    case 'duplicate':addPart(panel(uid(),q.name+' · копия',q.axis,freePosition(),q.w,q.h,{r:q.r,outline:q.outline,bend:q.bend,cuts:q.cuts.map(c=>({...c,auto:false}))}));break
-    case 'remove':change(()=>{override(active).deleted=true;active=null;mode='model'});break
-    case 'resetPart':change(()=>delete p.changes[active]);break
-    case 'axis':change(()=>override(active).axis=+arg);break
-    case 'thick':change(()=>p.t=+arg);break
-    case 'hole':case 'outline':interaction=arg||'outline';cut=-1;draft=[];controls();properties();drawFlat();if(a==='outline')notify('Поставьте вершины нового внешнего контура. Enter — замкнуть');break
-    case 'cut':cut=+arg;interaction='select';draft=[];ui();break
-    case 'deleteCut':deleteCut();break
-    case 'finish':finish();break
-    case 'select':case 'pan':interaction=a;draft=[];ui();break
-    case 'fit':resetView();ui();break
-    case 'in':case 'out':zoom(a==='in'?1.18:1/1.18);break
-    case 'rotate':view.az+=Math.PI/2;controls();draw();break
-    case 'dims':view.dimensions=!view.dimensions;controls();draw();break
-    case 'explode':exploding=!exploding;view.spread=exploding?.64:0;controls();draw();break
-    case 'export':openExport();break
-    case 'save':download(arg);break
-    case 'import':$('#file').click();break
+    case 'new':
+      addPart(
+        arg === 'bend'
+          ? panel(uid(), 'Гибкая панель', 2, freePosition(), 180, 110, {
+              bend: { angle: 90, radius: 30, step: 3, bridge: 3 },
+            })
+          : panel(uid(), names[+arg], +arg, freePosition(), 130, 85),
+      )
+      break
+    case 'duplicate':
+      addPart(
+        panel(uid(), q.name + ' · копия', q.axis, freePosition(), q.w, q.h, {
+          r: q.r,
+          outline: q.outline,
+          bend: q.bend,
+          cuts: q.cuts.map((c) => ({ ...c, auto: false })),
+        }),
+      )
+      break
+    case 'remove':
+      change(() => {
+        override(active).deleted = true
+        active = null
+        mode = 'model'
+      })
+      break
+    case 'resetPart':
+      change(() => delete p.changes[active])
+      break
+    case 'axis':
+      change(() => (override(active).axis = +arg))
+      break
+    case 'thick':
+      change(() => (p.t = +arg))
+      break
+    case 'hole':
+    case 'outline':
+      interaction = arg || 'outline'
+      cut = -1
+      draft = []
+      controls()
+      properties()
+      drawFlat()
+      if (a === 'outline') notify('Поставьте вершины нового внешнего контура. Enter — замкнуть')
+      break
+    case 'cut':
+      cut = +arg
+      interaction = 'select'
+      draft = []
+      ui()
+      break
+    case 'deleteCut':
+      deleteCut()
+      break
+    case 'finish':
+      finish()
+      break
+    case 'select':
+    case 'pan':
+      interaction = a
+      draft = []
+      ui()
+      break
+    case 'fit':
+      resetView()
+      ui()
+      break
+    case 'in':
+    case 'out':
+      zoom(a === 'in' ? 1.18 : 1 / 1.18)
+      break
+    case 'rotate':
+      view.az += Math.PI / 2
+      controls()
+      draw()
+      break
+    case 'dims':
+      view.dimensions = !view.dimensions
+      controls()
+      draw()
+      break
+    case 'explode':
+      exploding = !exploding
+      view.spread = exploding ? 0.64 : 0
+      controls()
+      draw()
+      break
+    case 'export':
+      openExport()
+      break
+    case 'save':
+      download(arg)
+      break
+    case 'gauge': {
+      const g = gauge(p.t, p.kerf)
+      const [first] = layout(compute(g), g.sheetW, g.sheetH)
+      saveFile(svg(first, g.sheetW, g.sheetH), g.name, 'svg')
+      break
+    }
+    case 'license':
+      modal(
+        'Лицензии',
+        '<pre style="white-space:pre-wrap;overflow-wrap:anywhere">' +
+          esc(license + '\n' + notices) +
+          '</pre>',
+      )
+      break
+    case 'import':
+      $('#file').click()
+      break
   }
 }
-document.addEventListener('click',e=>{
-  const a=e.target.closest('[data-do]')?.dataset.do
-  if(a)try{action(a)}catch(err){notify(err.message)}
-  if(e.target===dialog)dialog.close()
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-do]')?.dataset.do
+  if (a)
+    try {
+      action(a)
+    } catch (err) {
+      notify(err.message)
+    }
+  if (e.target === dialog) dialog.close()
 })
-document.addEventListener('change',e=>{
-  const input=e.target,key=input.dataset.key
-  if(!key)return
-  if(input.value.trim()===''){ui();return}
-  const value=input.type==='checkbox'?input.checked:input.type==='number'?Math.min(+input.max,Math.max(+input.min,input.step==='1'?Math.round(input.value):round(+input.value))):input.value.trim()
-  const [scope,k]=key.split('.'),q=selected()
-  change(()=>{
-    if(scope==='q'){
-      if(q.outline&&['w','h'].includes(k)){
-        const scale=value/q[k]
-        override(active).outline=q.outline.map(g=>g.map(([x,y])=>k==='w'?[round(x*scale),y]:[x,round(y*scale)]))
+document.addEventListener('change', (e) => {
+  const input = e.target,
+    key = input.dataset.key
+  if (!key) return
+  if (input.value.trim() === '') {
+    ui()
+    return
+  }
+  const value =
+    input.type === 'checkbox'
+      ? input.checked
+      : input.type === 'number'
+        ? Math.min(
+            +input.max,
+            Math.max(+input.min, input.step === '1' ? Math.round(input.value) : round(+input.value)),
+          )
+        : input.value.trim()
+  const [scope, k] = key.split('.'),
+    q = selected()
+  change(() => {
+    if (scope === 'q') {
+      if (q.outline && ['w', 'h'].includes(k)) {
+        const scale = value / q[k]
+        override(active).outline = q.outline.map((g) =>
+          g.map(([x, y]) => (k === 'w' ? [round(x * scale), y] : [x, round(y * scale)])),
+        )
       }
-      override(active)[k]=value
-    }else if(scope==='pos'){
-      const pos=[...q.pos];pos[k]=value;override(active).pos=pos
-    }else if(scope==='c')setCuts(q.cuts.map((c,i)=>i===cut?{...c,[k]:value}:c))
-    else if(scope==='b')override(active).bend={...q.bend,[k]:value}
-    else if(scope==='bend'){
-      if(value&&(q.w<10||q.h<10||q.w*q.h>1600000))throw Error('Для гиба нужна панель от 10 мм до 1,6 м²')
-      override(active).bend=value?{angle:90,radius:30,step:3,bridge:3}:null
-    }else p[key]=value
+      override(active)[k] = value
+    } else if (scope === 'pos') {
+      const pos = [...q.pos]
+      pos[k] = value
+      override(active).pos = pos
+    } else if (scope === 'c') setCuts(q.cuts.map((c, i) => (i === cut ? { ...c, [k]: value } : c)))
+    else if (scope === 'b') override(active).bend = { ...q.bend, [k]: value }
+    else if (scope === 'bend') {
+      if (value && (q.w < 10 || q.h < 10 || q.w * q.h > 1600000))
+        throw Error('Для гиба нужна панель от 10 мм до 1,6 м²')
+      override(active).bend = value ? { angle: 90, radius: 30, step: 3, bridge: 3 } : null
+    } else p[key] = value
   })
-  if(dialog.open&&key==='weak')action('check')
+  if (dialog.open && key === 'weak') action('check')
 })
-$('#file').onchange=async e=>{
-  const file=e.target.files[0];e.target.value=''
-  if(!file)return
-  try{
-    if(file.size>4e6)throw Error('Максимальный размер файла 4 МБ')
-    const ext=file.name.toLowerCase().split('.').pop(),text=await file.text()
-    if(['json','plyform'].includes(ext)){
-      const next=parseProject(text)
-      change(()=>{p=next;active=null;mode='model';resetView()})
-    }else{
-      if(!['svg','dxf'].includes(ext))throw Error('Выберите SVG, DXF или JSON')
-      const groups=await readVector(text,ext)
-      const pos=freePosition()
-      const list=groups.map((g,i)=>{
-        const q=imported(g,uid(),file.name.slice(0,44)+' · '+(i+1),[...pos])
-        pos[0]+=q.w+12
+$('#file').onchange = async (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    if (file.size > 4e6) throw Error('Максимальный размер файла 4 МБ')
+    const ext = file.name.toLowerCase().split('.').pop(),
+      text = await file.text()
+    if (['json', 'plyform'].includes(ext)) {
+      const next = parseProject(text)
+      change(() => {
+        p = next
+        active = null
+        mode = 'model'
+        resetView()
+      })
+    } else {
+      if (!['svg', 'dxf'].includes(ext)) throw Error('Выберите SVG, DXF или JSON')
+      const groups = await readVector(text, ext)
+      const pos = freePosition()
+      const list = groups.map((g, i) => {
+        const q = imported(g, uid(), file.name.slice(0, 44) + ' · ' + (i + 1), [...pos])
+        pos[0] += q.w + 12
         return q
       })
-      change(()=>{p.extra.push(...list);active=list[0].id;mode='model';resetView()})
-      notify('Импортировано деталей · '+list.length+'. Проверьте размеры в мм.')
+      change(() => {
+        p.extra.push(...list)
+        active = list[0].id
+        mode = 'model'
+        resetView()
+      })
+      notify('Импортировано деталей · ' + list.length + '. Проверьте размеры в мм.')
     }
-  }catch(err){notify(err.message)}
-}
-let frame,settle
-function fastDraw(){
-  if(!frame)frame=requestAnimationFrame(()=>{frame=null;draw(true)})
-  clearTimeout(settle);settle=setTimeout(()=>draw(),140)
-}
-document.addEventListener('input',e=>{if(e.target.id==='spread'){view.spread=e.target.value/100;fastDraw()}})
-function zoom(f){
-  const val=Math.min(8,Math.max(.15,(mode==='model'?view.zoom:zoom2)*f))
-  if(mode==='model')view.zoom=val;else zoom2=val
-  $('#percent').textContent=Math.round(val*100)+'%';fastDraw()
-}
-const point=e=>{
-  const r=flat.getBoundingClientRect(),q=selected()
-  const x=(e.clientX-r.left-coord.x)/coord.scale,y=(e.clientY-r.top-coord.y)/coord.scale
-  return [round(x),round(q.axis===1?y:q.h-y)]
-}
-function moveCut(c,dx,dy){
-  const x=v=>round(v+dx),y=v=>round(v+dy)
-  return c.points?{...c,points:c.points.map(([a,b])=>[x(a),y(b)])}:{...c,x:x(c.x),y:y(c.y)}
-}
-for(const el of [canvas,flat]){
-  el.oncontextmenu=e=>e.preventDefault()
-  el.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-Math.sign(e.deltaY)*.11))},{passive:false})
-  el.onpointerdown=e=>{
-    const q=selected(),pan=e.button!==0||interaction==='pan'||e.shiftKey
-    el.setPointerCapture(e.pointerId)
-    drag={x:e.clientX,y:e.clientY,pan,az:view.az,el:view.el,offset:mode==='model'?view.pan:offset2,id:e.pointerId}
-    if(mode==='model'||pan)return
-    if(mode==='sheet'){
-      const id=e.target.dataset.select
-      if(id)select(id,'sheet')
-      drag=null;return
-    }
-    const [x,y]=point(e)
-    if(interaction==='select'){
-      cut=Number(e.target.dataset.cut??-1)
-      if(currentCut()&&!currentCut().auto)drag.c=currentCut()
-      properties();drawFlat()
-    }else if(['path','outline'].includes(interaction)){
-      draft.push([x,y]);controls();drawFlat();drag=null
-    }else{
-      const c={kind:interaction,x,y,w:Math.min(q.w/3,interaction==='circle'?18:36),h:Math.min(q.h/3,14)}
-      change(()=>{cut=q.cuts.length;setCuts([...q.cuts,c]);interaction='select'})
-      drag=null
-    }
+  } catch (err) {
+    notify(err.message)
   }
-  el.onpointermove=e=>{
-    if(!drag||drag.id!==e.pointerId)return
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-    if(Math.abs(dx)+Math.abs(dy)<3&&!drag.moved)return
-    drag.moved=true
-    if(drag.pan){
-      const pos=[drag.offset[0]+dx,drag.offset[1]+dy]
-      if(mode==='model')view.pan=pos;else offset2=pos
-    }else if(mode==='model'){
-      view.az=drag.az-dx*.008;view.el=Math.max(-1.55,Math.min(1.55,drag.el+dy*.008))
-    }else if(drag.c){
-      drag.next=moveCut(drag.c,dx/coord.scale,(selected().axis===1?1:-1)*dy/coord.scale)
-      flat.querySelector('.current')?.setAttribute('d',pathData([cutPath(drag.next)]));return
-    }else return
+}
+let frame, settle
+function fastDraw() {
+  if (!frame)
+    frame = requestAnimationFrame(() => {
+      frame = null
+      draw(true)
+    })
+  clearTimeout(settle)
+  settle = setTimeout(() => draw(), 140)
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'spread') {
+    view.spread = e.target.value / 100
     fastDraw()
   }
-  el.onpointerup=e=>{
-    if(!drag||drag.id!==e.pointerId)return
-    const old=drag;drag=null
-    if(old.next)change(()=>setCuts(selected().cuts.map((c,i)=>i===cut?old.next:c)))
-    else if(!old.moved&&!old.pan&&mode==='model'&&scene){
-      const r=canvas.getBoundingClientRect();select(scene.pick(e.clientX-r.left,e.clientY-r.top)||null)
-    }else if(old.moved){controls();draw()}
-  }
-  el.onpointercancel=()=>{drag=null;draw()}
-}
-document.addEventListener('keydown',e=>{
-  if(dialog.open)return
-  if(e.target.matches('input,select')){if(e.key==='Enter')e.target.blur();return}
-  const ctrl=e.ctrlKey||e.metaKey
-  const a=ctrl?({KeyZ:e.shiftKey?'redo':'undo',KeyY:'redo',KeyS:'save:json'})[e.code]:
-    ({KeyH:'pan',KeyF:'fit',KeyV:'select',Escape:'select',Enter:draft.length?'finish':null,Delete:currentCut()?'deleteCut':selected()?'remove':null})[e.code]
-  if(a){e.preventDefault();action(a)}
 })
-new ResizeObserver(()=>draw()).observe($('#workspace'))
+function zoom(f) {
+  const val = Math.min(8, Math.max(0.15, (mode === 'model' ? view.zoom : zoom2) * f))
+  if (mode === 'model') view.zoom = val
+  else zoom2 = val
+  $('#percent').textContent = Math.round(val * 100) + '%'
+  fastDraw()
+}
+const point = (e) => {
+  const r = flat.getBoundingClientRect(),
+    q = selected()
+  const x = (e.clientX - r.left - coord.x) / coord.scale,
+    y = (e.clientY - r.top - coord.y) / coord.scale
+  return [round(x), round(q.axis === 1 ? y : q.h - y)]
+}
+function moveCut(c, dx, dy) {
+  const x = (v) => round(v + dx),
+    y = (v) => round(v + dy)
+  return c.points
+    ? { ...c, points: c.points.map(([a, b]) => [x(a), y(b)]) }
+    : { ...c, x: x(c.x), y: y(c.y) }
+}
+for (const el of [canvas, flat]) {
+  el.oncontextmenu = (e) => e.preventDefault()
+  el.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      zoom(Math.exp(-Math.sign(e.deltaY) * 0.11))
+    },
+    { passive: false },
+  )
+  el.onpointerdown = (e) => {
+    const q = selected(),
+      pan = e.button !== 0 || interaction === 'pan' || e.shiftKey
+    el.setPointerCapture(e.pointerId)
+    drag = {
+      x: e.clientX,
+      y: e.clientY,
+      pan,
+      az: view.az,
+      el: view.el,
+      offset: mode === 'model' ? view.pan : offset2,
+      id: e.pointerId,
+    }
+    if (mode === 'model' || pan) return
+    if (mode === 'sheet') {
+      const id = e.target.dataset.select
+      if (id) select(id, 'sheet')
+      drag = null
+      return
+    }
+    const [x, y] = point(e)
+    if (interaction === 'select') {
+      cut = Number(e.target.dataset.cut ?? -1)
+      if (currentCut() && !currentCut().auto) drag.c = currentCut()
+      properties()
+      drawFlat()
+    } else if (['path', 'outline'].includes(interaction)) {
+      draft.push([x, y])
+      controls()
+      drawFlat()
+      drag = null
+    } else {
+      const c = {
+        kind: interaction,
+        x,
+        y,
+        w: Math.min(q.w / 3, interaction === 'circle' ? 18 : 36),
+        h: Math.min(q.h / 3, 14),
+      }
+      change(() => {
+        cut = q.cuts.length
+        setCuts([...q.cuts, c])
+        interaction = 'select'
+      })
+      drag = null
+    }
+  }
+  el.onpointermove = (e) => {
+    if (!drag || drag.id !== e.pointerId) return
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y
+    if (Math.abs(dx) + Math.abs(dy) < 3 && !drag.moved) return
+    drag.moved = true
+    if (drag.pan) {
+      const pos = [drag.offset[0] + dx, drag.offset[1] + dy]
+      if (mode === 'model') view.pan = pos
+      else offset2 = pos
+    } else if (mode === 'model') {
+      view.az = drag.az - dx * 0.008
+      view.el = Math.max(-1.55, Math.min(1.55, drag.el + dy * 0.008))
+    } else if (drag.c) {
+      drag.next = moveCut(
+        drag.c,
+        dx / coord.scale,
+        ((selected().axis === 1 ? 1 : -1) * dy) / coord.scale,
+      )
+      flat.querySelector('.current')?.setAttribute('d', pathData([cutPath(drag.next)]))
+      return
+    } else return
+    fastDraw()
+  }
+  el.onpointerup = (e) => {
+    if (!drag || drag.id !== e.pointerId) return
+    const old = drag
+    drag = null
+    if (old.next) change(() => setCuts(selected().cuts.map((c, i) => (i === cut ? old.next : c))))
+    else if (!old.moved && !old.pan && mode === 'model' && scene) {
+      const r = canvas.getBoundingClientRect()
+      select(scene.pick(e.clientX - r.left, e.clientY - r.top) || null)
+    } else if (old.moved) {
+      controls()
+      draw()
+    }
+  }
+  el.onpointercancel = () => {
+    drag = null
+    draw()
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (dialog.open) return
+  if (e.target.matches('input,select')) {
+    if (e.key === 'Enter') e.target.blur()
+    return
+  }
+  const ctrl = e.ctrlKey || e.metaKey
+  const a = ctrl
+    ? { KeyZ: e.shiftKey ? 'redo' : 'undo', KeyY: 'redo', KeyS: 'save:json' }[e.code]
+    : {
+        KeyH: 'pan',
+        KeyF: 'fit',
+        KeyV: 'select',
+        Escape: 'select',
+        Enter: draft.length ? 'finish' : null,
+        Delete: currentCut() ? 'deleteCut' : selected() ? 'remove' : null,
+      }[e.code]
+  if (a) {
+    e.preventDefault()
+    action(a)
+  }
+})
+new ResizeObserver(() => draw()).observe($('#workspace'))
 update()
-

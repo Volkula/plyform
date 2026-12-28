@@ -1,47 +1,111 @@
-import {preset} from './model.js'
-export function parseProject(text){
-  const p=JSON.parse(text)
-  function check(condition){if(!condition)throw Error('Некорректный файл проекта Plyform')}
-  function n(value,min=-500000,max=500000){check(Number.isFinite(value)&&value>=min&&value<=max)}
-  function id(value){check(typeof value==='string'&&/^[a-zA-Z0-9-]{1,90}$/.test(value)&&!(value in Object.prototype))}
-  const label=v=>check(typeof v==='string'&&v.length<=200)
-  function path(g){
-    check(Array.isArray(g)&&g.length>=3)
-    for(const pt of g){check(Array.isArray(pt)&&pt.length===2);n(pt[0]);n(pt[1])}
+import { preset } from './model.js'
+export function parseProject(text) {
+  const p = JSON.parse(text)
+  function check(condition) {
+    if (!condition) throw Error('Некорректный файл проекта Plyform')
   }
-  function inspect(q,extra){
-    for(const k of Object.keys(q))check(['id','name','axis','pos','w','h','r','cuts','outline','bend','deleted','hidden','anchor'].includes(k))
-    if(q.anchor){id(q.anchor.parent);check([0,1,2,3].includes(q.anchor.edge))}
-    if(!extra)check(!('id' in q))
-    if(extra||'name'in q)label(q.name)
-    if(extra||'axis'in q)check([0,1,2].includes(q.axis))
-    if(extra||'pos'in q){check(Array.isArray(q.pos)&&q.pos.length===3);q.pos.forEach(x=>n(x))}
-    for(const k of ['w','h'])if(extra||k in q)n(q[k],1,5000)
-    if(extra||'r'in q)n(q.r,0,2500)
-    if(q.outline){check(Array.isArray(q.outline));q.outline.forEach(path)}
-    if(q.bend){
-      n(q.bend.angle,5,180);n(q.bend.radius,3,500);n(q.bend.step,1,15);n(q.bend.bridge,1,10)
+  function n(value, min = -500000, max = 500000) {
+    check(Number.isFinite(value) && value >= min && value <= max)
+  }
+  function id(value) {
+    check(
+      typeof value === 'string' && /^[a-zA-Z0-9-]{1,90}$/.test(value) && !(value in Object.prototype),
+    )
+  }
+  const label = (v) => check(typeof v === 'string' && v.length <= 200)
+  function path(g) {
+    check(Array.isArray(g) && g.length >= 3)
+    for (const pt of g) {
+      check(Array.isArray(pt) && pt.length === 2)
+      n(pt[0])
+      n(pt[1])
     }
-    if(extra||'cuts'in q){
-      check(Array.isArray(q.cuts)&&q.cuts.length<=2000)
-      for(const c of q.cuts){
-        if(c.kind==='path')path(c.points)
-        else{
-          check(['circle','rect','slot'].includes(c.kind));n(c.x);n(c.y);n(c.w,.01,5000);n(c.h,.01,5000)
+  }
+  function inspect(q, extra) {
+    for (const k of Object.keys(q))
+      check(
+        [
+          'id',
+          'name',
+          'axis',
+          'pos',
+          'w',
+          'h',
+          'r',
+          'cuts',
+          'outline',
+          'bend',
+          'deleted',
+          'hidden',
+          'anchor',
+        ].includes(k),
+      )
+    if (q.anchor) {
+      id(q.anchor.parent)
+      check([0, 1, 2, 3].includes(q.anchor.edge))
+    }
+    if (!extra) check(!('id' in q))
+    if (extra || 'name' in q) label(q.name)
+    if (extra || 'axis' in q) check([0, 1, 2].includes(q.axis))
+    if (extra || 'pos' in q) {
+      check(Array.isArray(q.pos) && q.pos.length === 3)
+      q.pos.forEach((x) => n(x))
+    }
+    for (const k of ['w', 'h']) if (extra || k in q) n(q[k], 1, 5000)
+    if (extra || 'r' in q) n(q.r, 0, 2500)
+    if (q.outline) {
+      check(Array.isArray(q.outline))
+      q.outline.forEach(path)
+    }
+    if (q.bend) {
+      n(q.bend.angle, 5, 180)
+      n(q.bend.radius, 3, 500)
+      n(q.bend.step, 1, 15)
+      n(q.bend.bridge, 1, 10)
+    }
+    if (extra || 'cuts' in q) {
+      check(Array.isArray(q.cuts) && q.cuts.length <= 2000)
+      for (const c of q.cuts) {
+        if (c.kind === 'path') path(c.points)
+        else {
+          check(['circle', 'rect', 'slot'].includes(c.kind))
+          n(c.x)
+          n(c.y)
+          n(c.w, 0.01, 5000)
+          n(c.h, 0.01, 5000)
         }
       }
     }
   }
-  check(p.version===1&&['tray','box','shelf','blank','bend','hinge'].includes(p.type))
-  if(p.type==='hinge'){n(p.angle,0,180);n(p.bore,1,12)}
-  for(const k of Object.keys(preset()))check(typeof p[k]===typeof preset()[k])
+  check(p.version === 1 && ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge'].includes(p.type))
+  if (p.type === 'hinge') {
+    n(p.angle, 0, 180)
+    n(p.bore, 1, 12)
+  }
+  for (const k of Object.keys(preset())) check(typeof p[k] === typeof preset()[k])
   label(p.name)
-  for(const k of ['w','d','h'])n(p[k],40,2000)
-  for(const k of ['cols','rows']){n(p[k],0,10);check(Number.isInteger(p[k]))}
-  n(p.t,1,12);n(p.fit,0,.8);n(p.kerf,0,.8);n(p.pitch,3,80);n(p.weak,.5,12)
-  n(p.sheetW,50,5000);n(p.sheetH,50,5000)
-  check(Array.isArray(p.extra)&&p.extra.length<=180)
-  for(const q of p.extra){id(q.id);inspect(q,true)}
-  for(const [key,q] of Object.entries(p.changes)){id(key);inspect(q,false)}
+  for (const k of ['w', 'd', 'h']) n(p[k], 40, 2000)
+  for (const k of ['cols', 'rows']) {
+    n(p[k], 0, 10)
+    check(Number.isInteger(p[k]))
+  }
+  n(p.t, 1, 12)
+  n(p.fit, 0, 0.8)
+  n(p.kerf, 0, 0.8)
+  n(p.pitch, 3, 80)
+  n(p.weak, 0.5, 12)
+  n(p.sheetW, 50, 5000)
+  n(p.sheetH, 50, 5000)
+  check(Array.isArray(p.extra) && p.extra.length <= 180)
+  check(new Set(p.extra.map((q) => q.id)).size === p.extra.length)
+  check(p.changes && !Array.isArray(p.changes))
+  for (const q of p.extra) {
+    id(q.id)
+    inspect(q, true)
+  }
+  for (const [key, q] of Object.entries(p.changes)) {
+    id(key)
+    inspect(q, false)
+  }
   return p
 }
