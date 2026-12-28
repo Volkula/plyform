@@ -6,8 +6,7 @@ const loop = (g) => [...g, g[0]]
 const rect = (x, y, w, h) => ({ kind: 'rect', x, y, w, h, auto: true })
 const circle = (x, y, r) =>
   seq(33, (i) => [x + r * Math.sin((i * Math.PI) / 16), y + r * Math.cos((i * Math.PI) / 16)])
-const tongue = 6
-function ground(kind, s) {
+function ground(kind, s, { points = 8, runeSize = 31, waves = 7, amplitude = 1.1 }) {
   const c = s / 2,
     m = 3
   const lines = [
@@ -51,13 +50,14 @@ function ground(kind, s) {
         )
       }
   if (kind === 'rune') {
+    s *= runeSize / 31
     lines.length = 0
     lines.push(
       circle(c, c, s * 0.27),
       circle(c, c, s * 0.31),
       loop(
-        seq(16, (i) => {
-          const a = (i * Math.PI) / 8,
+        seq(points * 2, (i) => {
+          const a = (i * Math.PI) / points,
             r = s * (i % 2 ? 0.115 : 0.245)
           return [c + r * Math.cos(a), c + r * Math.sin(a)]
         }),
@@ -66,27 +66,30 @@ function ground(kind, s) {
     )
   }
   if (kind === 'pool')
-    for (let j = 0; j < 7; j++)
+    for (let j = 0; j < waves; j++)
       lines.push(
-        seq(21, (i) => [s * (0.1 + i * 0.04), s * (0.2 + 0.1 * j) + 1.1 * Math.cos(i * 1.3 + j)]),
+        seq(21, (i) => [
+          s * (0.1 + i * 0.04),
+          s * (0.2 + (0.7 * j) / waves) + amplitude * Math.cos(i * 1.3 + j),
+        ]),
       )
   return lines
 }
-function masonry(w, h, t) {
+function masonry(w, h, t, { courses = 4, bricks = 3 }) {
   const paths = []
-  for (let j = 0; j < 4; j++) {
-    const y = t + (h * j) / 4
+  for (let j = 0; j < courses; j++) {
+    const y = t + (h * j) / courses
     if (j)
       paths.push([
         [0, y],
         [w, y],
       ])
-    for (let i = 0; i < 3; i++) {
-      const x = (w * (i + (j % 2 ? 0.5 : 0))) / 3
+    for (let i = 0; i < bricks; i++) {
+      const x = (w * (i + (j % 2 ? 0.5 : 0))) / bricks
       if (x > 0)
         paths.push([
           [x, y],
-          [x, y + h / 4],
+          [x, y + h / courses],
         ])
     }
   }
@@ -102,7 +105,24 @@ export function dungeonParts(p, panel) {
     inset = 3 + t / 2,
     end = 3 + t + 0.35,
     w = s - 2 * end,
-    pier = 8
+    {
+      pier = 8,
+      tongue = 6,
+      lintel = 8,
+      bevel = 4,
+      sideGap = 0.4,
+      topGap = 0.6,
+      planks = 5,
+      knob = 1.4,
+      steps = 6,
+      flight = 34,
+      overhang = 3,
+      magInset = 27,
+      poleSize = 2.7,
+    } = b,
+    startTab = (pier - tongue) / 2,
+    stopTab = startTab + tongue,
+    half = tongue / 2
   const seats = [end + pier / 2, s - end - pier / 2]
   for (const c of b.tiles) {
     const X = c.x * s,
@@ -142,14 +162,16 @@ export function dungeonParts(p, panel) {
       }
       if (b.universal || edges[d] === 'd') upper.push(cut(s / 2))
       if (b.magnets) {
-        for (const [i, at] of [s * 0.27, s * 0.73].entries()) {
+        for (const [i, at] of [(s * magInset) / 100, (s * (100 - magInset)) / 100].entries()) {
           const a = b.depth + b.clearance / 2,
             width = b.block + b.clearance
           const pos = near ? a / 2 - 0.5 : s - a / 2 + 0.5
           pockets.push(horizontal ? rect(at, pos, width, a + 1) : rect(pos, at, a + 1, width))
           const r = near ? a + 3 : s - a - 3
           const north = (i === 0) === d < 2
-          polarity.push(...lettering(north ? 'N' : 'S', horizontal ? at : r, horizontal ? r : at, 2.7))
+          polarity.push(
+            ...lettering(north ? 'N' : 'S', horizontal ? at : r, horizontal ? r : at, poleSize),
+          )
         }
       }
       const edge = edges[d]
@@ -159,24 +181,25 @@ export function dungeonParts(p, panel) {
       const origin = horizontal
         ? [X + end, Y + 2 * t, Z + v - t / 2]
         : [X + v - t / 2, Y + 2 * t, Z + end]
-      const height = edge === 'b' ? Math.min(19, H * 0.4) : H
+      const height = edge === 'b' ? (b.barrier ?? Math.min(19, H * 0.4)) : H
       const top = t + height,
         arch = edge === 'a' || edge === 'd'
-      const clear = H - 8,
-        doorWidth = w - 2 * pier
+      const clear = H - lintel,
+        doorWidth = w - 2 * pier,
+        chamfer = Math.min(bevel, (doorWidth - 2 * sideGap - 1) / 2)
       const notch = [
         [pier, t],
-        [pier, t + clear - 4],
-        [pier + 4, t + clear],
-        [w - pier - 4, t + clear],
-        [w - pier, t + clear - 4],
+        [pier, t + clear - chamfer],
+        [pier + chamfer, t + clear],
+        [w - pier - chamfer, t + clear],
+        [w - pier, t + clear - chamfer],
         [w - pier, t],
       ]
       const tabs = [
-        [1, t],
-        [1, 0],
-        [7, 0],
-        [7, t],
+        [startTab, t],
+        [startTab, 0],
+        [stopTab, 0],
+        [stopTab, t],
       ]
       const mirror = (g) =>
         g
@@ -204,7 +227,7 @@ export function dungeonParts(p, panel) {
       const span = w + left + right
       const start = origin.slice()
       start[horizontal ? 0 : 2] -= left
-      const engrave = masonry(span, height, t).map((g) => g.map(([x, y]) => [x, h - y]))
+      const engrave = masonry(span, height, t, b).map((g) => g.map(([x, y]) => [x, h - y]))
       if (arch)
         engrave.push(
           notch.map(([x, y], j) => [
@@ -217,29 +240,29 @@ export function dungeonParts(p, panel) {
         engrave,
       })
       if (edge === 'd') {
-        const u = doorWidth - 0.8,
+        const u = doorWidth - 2 * sideGap,
           m = u / 2,
-          y = t + clear - 0.6
+          y = t + clear - topGap
         const leaf = [
           [0, t],
-          [m - 3, t],
-          [m - 3, 0],
-          [m + 3, 0],
-          [m + 3, t],
+          [m - half, t],
+          [m - half, 0],
+          [m + half, 0],
+          [m + half, t],
           [u, t],
-          [u, y - 4],
-          [u - 4, y],
-          [4, y],
-          [0, y - 4],
+          [u, y - chamfer],
+          [u - chamfer, y],
+          [chamfer, y],
+          [0, y - chamfer],
         ]
         const pos = origin.slice()
-        pos[horizontal ? 0 : 2] += pier + 0.4
-        const marks = seq(4, (i) => [
-          [(u * (i + 1)) / 5, 1],
-          [(u * (i + 1)) / 5, y - t - 1],
+        pos[horizontal ? 0 : 2] += pier + sideGap
+        const marks = seq(planks - 1, (i) => [
+          [(u * (i + 1)) / planks, 1],
+          [(u * (i + 1)) / planks, y - t - 1],
         ])
         marks.push(
-          circle(u - 4, (y - t) * 0.58, 1.4),
+          ...(knob ? [circle(u - 4, (y - t) * 0.58, knob)] : []),
           ...[0.25, 0.74].map((f) =>
             loop([
               [1, y * f],
@@ -259,20 +282,22 @@ export function dungeonParts(p, panel) {
     if (c.kind === 'stairs') {
       const alongX = c.rot % 2 === 1,
         forward = c.rot === 1 || c.rot === 2
-      const n = 6,
+      const n = steps,
         rise = L / n,
         run = s / n,
-        width = Math.min(34, s - 2 * end - 1)
-      // The upper surface of the sixth tread meets the next floor exactly.
+        width = Math.min(flight, s - 2 * end - 1)
+      // The upper surface of the last tread meets the next floor exactly.
       for (const [i, across] of [
-        s / 2 - width / 2 + 3 + t / 2,
-        s / 2 + width / 2 - 3 - t / 2,
+        s / 2 - width / 2 + overhang + t / 2,
+        s / 2 + width / 2 - overhang - t / 2,
       ].entries()) {
         const loc = alongX ? [X, Y + 2 * t, Z + across - t / 2] : [X + across - t / 2, Y + 2 * t, Z]
         const side = [[0, t]]
         for (const a of [s * 0.33, s * 0.67]) {
-          upper.push(alongX ? rect(a, across, 6 + fit, t + fit) : rect(across, a, t + fit, 6 + fit))
-          side.push([a - 3, t], [a - 3, 0], [a + 3, 0], [a + 3, t])
+          upper.push(
+            alongX ? rect(a, across, tongue + fit, t + fit) : rect(across, a, t + fit, tongue + fit),
+          )
+          side.push([a - half, t], [a - half, 0], [a + half, 0], [a + half, t])
         }
         side.push([s, t])
         for (let j = n; j > 0; j--) side.push([run * j, rise * j], [run * (j - 1), rise * j])
@@ -301,7 +326,7 @@ export function dungeonParts(p, panel) {
     })
     add('floor', surfaces[c.kind], 1, [X, Y + 2 * t, Z], s, s, {
       cuts: upper,
-      engrave: c.kind === 'stairs' ? [] : ground(c.kind, s),
+      engrave: c.kind === 'stairs' ? [] : ground(c.kind, s, b),
     })
   }
   return parts

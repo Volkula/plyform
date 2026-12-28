@@ -133,3 +133,33 @@ test('matching magnetic pockets move with the reference part and reject voids', 
   p.magnetPairs[0].x = 1
   assert.throws(() => compute(p), /Магнит вне/)
 })
+for (const t of [3, 4])
+  test('linked door, stair, wall and magnet dimensions · ' + t, () => {
+    const board = {
+      ...makeBoard(),
+      steps: 8,
+      flight: 28,
+      tongue: 5,
+      pier: 9,
+      sideGap: 0.8,
+      topGap: 1,
+      bevel: 2,
+      lintel: 10,
+      magInset: 25,
+      planks: 8,
+      knob: 0,
+    }
+    putTile(board, 0, 0).sides[0] = 'd'
+    putTile(board, 2, 2, 0, 'stairs', 1)
+    const p = { ...preset('dungeon'), t, board }
+    const parts = compute(parseProject(JSON.stringify(p)))
+    const q = parts.find((q) => q.gate)
+    approx(q.h, board.rise - 11 + t)
+    approx(q.w, board.cell * 2 - 2 * (3 + t + 0.35 + 9 + 0.8))
+    approx(q.outline[0][3][0] - q.outline[0][2][0], 5)
+    const top = parts.find((q) => q.id.endsWith('floor'))
+    approx(top.cuts[0].w, 5 + p.fit)
+    approx(parts.find((q) => q.magnetFrame).cuts[0].x, board.cell * 0.5)
+    assert.equal(parts.filter((q) => q.id.includes('step')).length, 8)
+    assert.throws(() => validateBoard({ ...board, steps: 5.2 }, t))
+  })

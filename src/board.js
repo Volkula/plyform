@@ -96,6 +96,28 @@ export function boardError(b) {
   }
   return ''
 }
+export const boardDimensions = [
+  ['tongue', 'Ширина шипов', 3, 8, 0.1, 6],
+  ['pier', 'Стойки арки', 7, 12, 0.1, 8],
+  ['lintel', 'Перемычка арки', 4, 18, 0.1, 8],
+  ['bevel', 'Скос углов', 0, 9, 0.1, 4],
+  ['sideGap', 'Зазор двери сбоку', 0, 2, 0.05, 0.4],
+  ['topGap', 'Зазор сверху', 0, 2, 0.05, 0.6],
+  ['barrier', 'Высота борта', 8, 38, 0.1, 19],
+  ['courses', 'Ряды кладки', 1, 12, 1, 4],
+  ['bricks', 'Кирпичей в ряду', 1, 10, 1, 3],
+  ['planks', 'Досок двери', 1, 12, 1, 5],
+  ['knob', 'Радиус ручки', 0, 3, 0.1, 1.4],
+  ['steps', 'Ступеней', 3, 12, 1, 6],
+  ['flight', 'Ширина марша', 20, 60, 0.1, 34],
+  ['overhang', 'Свес ступени', 1, 5, 0.1, 3],
+  ['magInset', 'Магнит от угла, %', 19, 39, 0.5, 27],
+  ['poleSize', 'Высота N и S', 1, 5, 0.1, 2.7],
+  ['points', 'Лучи руны', 3, 20, 1, 8],
+  ['runeSize', 'Радиус руны, %', 12, 42, 1, 31],
+  ['waves', 'Ряды волн', 1, 16, 1, 7],
+  ['amplitude', 'Амплитуда волн', 0, 4, 0.1, 1.1],
+]
 export function validateBoard(b, t) {
   const ok = (v, a, z) => Number.isFinite(v) && v >= a && v <= z
   if (
@@ -111,6 +133,10 @@ export function validateBoard(b, t) {
     typeof b.universal !== 'boolean'
   )
     throw Error('Проверьте параметры поля и магнитов')
+  for (const [key, label, min, max, step] of boardDimensions)
+    if (key in b && (!ok(b[key], min, max) || (step === 1 && !Number.isInteger(b[key]))))
+      throw Error('Проверьте параметр «' + label + '»')
+  if ((b.tongue ?? 6) > (b.pier ?? 8)) throw Error('Для шипа нужна более широкая стойка')
   if (!ok(t, 2.7, 4.3)) throw Error('Для модулей поля выберите фанеру от 2,7 до 4,3 мм')
   for (const c of b.tiles) {
     if (

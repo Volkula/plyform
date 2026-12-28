@@ -387,3 +387,17 @@
 .options .row[hidden] {
   display: none;
 }
+.boardDimensions summary {
+  font-weight: 650;
+  color: #b44113;
+  cursor: pointer;
+  padding: 10px 0;
+}
+.boardDimensions b,
+.boardDimensions small {
+  display: block;
+  margin: 12px 0;
+}
+.boardDimensions label {
+  margin: 6px 0;
+}

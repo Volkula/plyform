@@ -1,3 +1,4 @@
+import { boardDimensions } from './board.js'
 import { show, studio, button, find, split } from './studio.js'
 import {
   makeBoard,
@@ -98,6 +99,7 @@ export function dungeonEditor(current, open, sample) {
     ['block', 'Ширина магнита', 4, 9, 0.1],
     ['depth', 'Глубина магнита', 1, 4, 0.1],
     ['clearance', 'Зазор под магнит', 0, 0.5, 0.05],
+    ...boardDimensions,
   ]
   show(
     'Модульное подземелье',
@@ -120,7 +122,19 @@ export function dungeonEditor(current, open, sample) {
  ${inputs.slice(0, 2).map(input).join('')}
  <label><input type="checkbox" class="universal"> Пазы на всех сторонах</label>
  <label><input type="checkbox" class="magnets"> Магнитные стыки</label>
- <div class="magnetConfig">${inputs.slice(2).map(input).join('')}<small class="stockMap"></small></div>
+ <div class="magnetConfig">${inputs.slice(2, 5).map(input).join('')}<small class="stockMap"></small></div>
+ <details class="boardDimensions"><summary>Точная настройка · мм</summary>
+ ${[
+   [0, 7, 'Соединения и арки'],
+   [7, 11, 'Кладка и двери'],
+   [11, 14, 'Лестница'],
+   [14, 16, 'Магниты'],
+   [16, 20, 'Гравировка плитки'],
+ ]
+   .map(([a, b, s]) => `<b>${s}</b>${boardDimensions.slice(a, b).map(input).join('')}`)
+   .join('')}
+ <small>Ширина марша и скос ограничены проёмом. Сетка и толщина материала задают доступное место.</small>
+ ${button('defaults', 'Сбросить точные настройки')}</details>
  <small>Новая плитка ставится с основанием. На верхнем этаже снизу появятся опорные арки. Серый силуэт на плане показывает этаж ниже. Ластик в центре снимает плитку с этажами над ней, у края снимает стену.</small>`,
       button('undo', '↶ Назад') +
         button('redo', '↷') +
@@ -235,7 +249,7 @@ export function dungeonEditor(current, open, sample) {
       )
     op('undo').disabled = !undo.length
     op('redo').disabled = !redo.length
-    for (const [key] of inputs) find('.m-' + key).value = b[key]
+    for (const [key, , , , , def] of inputs) find('.m-' + key).value = b[key] ?? def
     for (const key of ['universal', 'magnets']) find('.' + key).checked = b[key]
     find('.magnetConfig').hidden = !b.magnets
     find('.stockMap').textContent =
@@ -304,15 +318,22 @@ export function dungeonEditor(current, open, sample) {
         fit()
       })
   }
-  for (const [key, label, min, max] of inputs)
+  for (const [key, label, min, max, step] of inputs)
     find('.m-' + key).onchange = (e) =>
       edit(() => {
-        p.board[key] = Math.max(min, Math.min(max, +e.target.value))
+        p.board[key] = Math.max(
+          min,
+          Math.min(max, step === 1 ? Math.round(+e.target.value) : +e.target.value),
+        )
       })
   for (const key of ['universal', 'magnets'])
     find('.' + key).onchange = (e) => edit(() => (p.board[key] = e.target.checked))
   function act(id) {
     const [action, arg] = id.split('-')
+    if (id === 'defaults')
+      return edit(() => {
+        for (const [k] of boardDimensions) delete p.board[k]
+      })
     if (id === 'apply') {
       try {
         validateBoard(p.board, p.t)
