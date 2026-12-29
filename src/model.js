@@ -188,7 +188,10 @@ export function partsOf(p) {
     }
   } else if (!['blank', 'bend'].includes(p.type)) {
     add('base', 'Дно', 1, [0, 0, 0], w, d)
-    if (p.lid || p.type === 'shelf') add('top', 'Крышка', 1, [0, h - t, 0], w, d)
+    if (p.lid && p.overlay && p.type !== 'shelf') {
+      const over = p.overhang ?? 2
+      add('top', 'Накладная крышка', 1, [-over, h + (p.lidGap ?? 0), 0], w + 2 * over, d + over)
+    } else if (p.lid || p.type === 'shelf') add('top', 'Крышка', 1, [0, h - t, 0], w, d)
     if (p.type !== 'shelf') add('front', 'Передняя стенка', 2, [0, 0, d - t], w, h)
     add('back', 'Задняя стенка', 2, [0, 0, 0], w, h)
     add('left', 'Левая стенка', 0, [0, 0, 0], d, h)

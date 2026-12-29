@@ -324,7 +324,7 @@ export function counterParts(p, panel, rounded, platesOnly = false) {
   const geo = counterSize(p)
   const { w, h, k, centers, windows, pair } = geo
   const hole = ([x, y], d) => ({ kind: 'circle', x, y, w: d, h: d, auto: true })
-  const bores = centers.map((pt) => hole(pt, p.axle + 0.15))
+  const bores = centers.map((pt) => hole(pt, p.axle + (p.tune?.capFit ?? 0.15)))
   const apertures = windows.map(([x, y, a, b]) => ({
     kind: 'path',
     auto: true,
@@ -373,6 +373,13 @@ export function counterParts(p, panel, rounded, platesOnly = false) {
       : pair
         ? [r + (i ? -1 : 1) * 19 * k, r]
         : [r, r - 19 * k]
+    const {
+      teeth = 40,
+      toothDepth = 0.95 * k,
+      markScale = 100,
+      lineStart = 51.2,
+      lineEnd = 86.8,
+    } = p.tune || {}
     const paths = [
       arc(r, r, 4.5 * k, 4.5 * k),
       arc(r, r, (p.autoSize || p.glyphs ? 10 : 11.6) * k, (p.autoSize || p.glyphs ? 10 : 11.6) * k),
@@ -385,13 +392,21 @@ export function counterParts(p, panel, rounded, platesOnly = false) {
           ? glyphLines(token(p, i, num), ...origin, ...windows[i].slice(2))
           : lettering(String(num), ...origin, (geo.slots ? 5.1 : 5.9) * k)
       const direction = geo.slots ? geo.slots[i][2] : pair ? (i ? Math.PI : 0) : -Math.PI / 2
-      lines.push([
-        polar(r, r, 12.8 * k, direction + tau / (2 * base)),
-        polar(r, r, 21.7 * k, direction + tau / (2 * base)),
-      ])
+      if (markScale !== 100)
+        for (const line of lines)
+          for (const pt of line)
+            for (let j = 0; j < 2; j++) pt[j] = origin[j] + ((pt[j] - origin[j]) * markScale) / 100
+      if (lineStart !== lineEnd)
+        lines.push([
+          polar(r, r, (r * lineStart) / 100, direction + tau / (2 * base)),
+          polar(r, r, (r * lineEnd) / 100, direction + tau / (2 * base)),
+        ])
       for (const line of lines) paths.push(line.map((pt) => rotatePoint(pt, r, r, a)))
     }
-    const rim = seq(160, (j) => polar(r, r, r - (p.grip && j % 4 === 2 ? 0.95 * k : 0), (tau * j) / 160))
+    const samples = p.grip ? teeth * 4 : 160
+    const rim = seq(samples, (j) =>
+      polar(r, r, r - (p.grip && j % 4 === 2 ? toothDepth : 0), (tau * j) / samples),
+    )
     return panel(
       'wheel' + i,
       customScale(p, i)
@@ -408,7 +423,7 @@ export function counterParts(p, panel, rounded, platesOnly = false) {
         wheel: i,
         turn: (-value * tau) / base,
         outline: [rim],
-        cuts: [hole([r, r], p.axle + 0.45)],
+        cuts: [hole([r, r], p.axle + (p.tune?.discFit ?? 0.45))],
         engrave: paths,
       },
     )

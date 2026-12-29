@@ -1,3 +1,4 @@
+import { checkTuning } from './tuning.js'
 import { checkDetail } from './detail.js'
 import { edges } from './motion.js'
 import { validateBoard } from './board.js'
@@ -149,6 +150,10 @@ export function parseProject(text) {
     p.version === 1 &&
       ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge', 'counter', 'kit', 'dungeon'].includes(p.type),
   )
+  if ('tune' in p) checkTuning(p.tune, check, n)
+  if ('overlay' in p) check(typeof p.overlay === 'boolean')
+  if ('overhang' in p) n(p.overhang, 0, 40)
+  if ('lidGap' in p) n(p.lidGap, 0, 10)
   if (p.type === 'dungeon') validateBoard(p.board, p.t)
   if (p.type === 'kit') {
     const k = recipe(p.kit)

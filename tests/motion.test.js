@@ -42,3 +42,13 @@ test('opening a lid or door does not alter flat cuts', () => {
     assert.throws(() => parseProject(JSON.stringify(p)))
   }
 })
+test('overlay mode removes lid teeth and accounts for overhang and headroom', () => {
+  for (const t of [3, 4]) {
+    const p = { ...preset('box'), t, overlay: true, overhang: 4, lidGap: 0.5 }
+    const q = compute(parseProject(JSON.stringify(p))).find((q) => q.id === 'top')
+    assert.equal(q.notches.length, 0)
+    assert.deepEqual(q.pos, [-4, p.h + 0.5, 0])
+    assert.deepEqual([q.w, q.h], [p.w + 8, p.d + 4])
+    assert.equal(q.swing.edge, 'top')
+  }
+})

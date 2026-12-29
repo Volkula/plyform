@@ -1,3 +1,4 @@
+import { symbolAt } from './tuning.js'
 import { lettering } from './lettering.js'
 import { fitLines } from './glyphs.js'
 import { rotatePoint } from './counter.js'
@@ -12,23 +13,35 @@ const vertical = (paths, h) => paths.map((g) => g.map(([x, y]) => [x, h - y]))
 
 export function tower(p, add, round, team, emblem) {
   const { t, count, fit, unit: u } = p,
-    pitch = 19,
+    {
+      slotHeight = 15,
+      spacing = 4,
+      tagFit = Math.max(0.35, fit),
+      rankWidth = 46,
+      tagHeight = 5.1,
+      rankHeight = 7,
+      crestSize = 9,
+      baseRadius = 54,
+      rays = 16,
+      ranks,
+    } = p.tune || {},
+    pitch = slotHeight + spacing,
     base = 65,
     H = base + pitch * count,
-    rad = 54
+    rad = baseRadius
   const style = p.kit
   const ring = (n, r, y) => {
     const outline = style === 'spire' ? polygon(r, r, r, 8) : polygon(r, r, r)
     const engrave = n
       ? []
-      : seq(16, (i) =>
+      : seq(rays, (i) =>
           loop(
             [
               [r, 7],
               [r + 2, 13],
               [r, i % 2 ? 19 : 27],
               [r - 2, 13],
-            ].map((pt) => rotatePoint(pt, r, r, (i * pi) / 8)),
+            ].map((pt) => rotatePoint(pt, r, r, (i * 2 * pi) / rays)),
           ),
         )
     add('plinth' + n, 'Ярус основания ' + (n + 1), 1, [-r, y, -r], r * 2, r * 2, {
@@ -49,7 +62,12 @@ export function tower(p, add, round, team, emblem) {
   ]
   for (let i = count - 1; i >= 0; i--) {
     const y = H - 27 - i * pitch
-    half.push([16, y - 7.5], [4, y - 7.5], [4, y + 7.5], [16, y + 7.5])
+    half.push(
+      [16, y - slotHeight / 2],
+      [4, y - slotHeight / 2],
+      [4, y + slotHeight / 2],
+      [16, y + slotHeight / 2],
+    )
   }
   half.push([16, H - 14], [10, H - 14], [10, H - 8], [3, H])
   const both = (right) =>
@@ -68,12 +86,14 @@ export function tower(p, add, round, team, emblem) {
     [18, 21],
     [14, 29],
   ]
-  const deco = []
+  const deco = [],
+    flare = Math.min(9, (pitch - 1) / 2)
   for (let i = count - 1; i >= 0; i--) {
     const y = H - 27 - i * pitch
-    if (style === 'spire') edge.push([13, y - 9], [17, y - 3], [17, y + 3], [13, y + 9])
-    else if (style === 'oaktower') edge.push([13, y - 9], [17, y - 6], [18, y], [17, y + 6], [13, y + 9])
-    else edge.push([14, y - 9], [14, y + 9])
+    if (style === 'spire') edge.push([13, y - flare], [17, y - 3], [17, y + 3], [13, y + flare])
+    else if (style === 'oaktower')
+      edge.push([13, y - flare], [17, y - 6], [18, y], [17, y + 6], [13, y + flare])
+    else edge.push([14, y - flare], [14, y + flare])
     deco.push(
       loop([
         [18, H - y - 6],
@@ -98,10 +118,10 @@ export function tower(p, add, round, team, emblem) {
   const members = team(p)
   for (let i = 0; i < count; i++) {
     const m = members[i],
-      height = 15 - Math.max(0.35, fit),
+      height = slotHeight - tagFit,
       y = t + H - 27 - i * pitch - height / 2
     for (const side of [-1, 1]) {
-      const w = side < 0 ? u : 46
+      const w = side < 0 ? u : rankWidth
       const points =
         style === 'oaktower'
           ? [
@@ -118,10 +138,12 @@ export function tower(p, add, round, team, emblem) {
       const marks =
         side < 0
           ? [
-              ...lettering(m.name, (w - 3) / 2, height / 2, 5.1, w - 35),
-              ...(m.lines ? fitLines(m.lines, 8, height / 2, 9, 9) : emblem(m.icon, 8, height / 2, 4.3)),
+              ...lettering(m.name, (w - 3) / 2, height / 2, tagHeight, w - 35),
+              ...(m.lines
+                ? fitLines(m.lines, 8, height / 2, crestSize, crestSize)
+                : emblem(m.icon, 8, height / 2, (4.3 * crestSize) / 9)),
             ]
-          : lettering(String(i + 1), w * 0.65, height / 2, 7)
+          : lettering(symbolAt(ranks, i, i + 1), w * 0.65, height / 2, rankHeight, w * 0.55)
       add(
         (side < 0 ? 'piece' : 'rank') + m.id,
         side < 0 ? m.name : 'Место ' + (i + 1),
@@ -142,7 +164,15 @@ export function clockKit(p, add, round) {
     H = diam + 36,
     Y = t + H / 2,
     axis = p.bore ?? 3
-  const gap = 0.6,
+  const {
+      clockGap: gap = 0.6,
+      dialText = 5.6,
+      dayStart = 25,
+      nightStart = 75,
+      day = 'Д',
+      night = 'Н',
+      hoursText,
+    } = p.tune || {},
     z = (t + gap) / 2,
     w = 40
   const base = () => [hole(42, 30, 26 + fit, 3 * t + gap + fit)]
@@ -193,11 +223,11 @@ export function clockKit(p, add, round) {
   const engrave = []
   for (let i = 0; i < n; i++) {
     const angle = (i * 2 * pi) / n
-    const sun = i >= n / 4 && i < (3 * n) / 4
+    const sun = i * 100 >= n * dayStart && i * 100 < n * nightStart
     const hour = i || n
     const lines = [
-      ...lettering(String(hour), r, r - rim, 5.6, 9),
-      ...lettering(sun ? 'Д' : 'Н', r, r - inner, 4, 5),
+      ...lettering(symbolAt(hoursText, i, hour), r, r - rim, dialText, 9),
+      ...lettering(sun ? day : night, r, r - inner, 4, 5),
       [
         [r, r - 3 - rim - 2],
         [r, 1],

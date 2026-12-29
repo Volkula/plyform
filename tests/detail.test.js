@@ -1,3 +1,4 @@
+import { example } from '../src/examples.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detailed, measureCut } from '../src/detail.js'
@@ -44,4 +45,36 @@ test('disabled cuts, added holes and outline scale without mutating original', (
   assert.equal(original.outline[0][1][0], 20)
   assert.equal(detailed(original, { w: 40 }).cuts[0].w, 4)
   assert.equal(detailed(original, { w: 40, resize: true }).cuts[0].w, 8)
+})
+test('tuned dial fit, grip and marks are saved for every disk', () => {
+  const p = preset('counter')
+  p.grip = true
+  p.tune = { teeth: 55, discFit: 0.62, capFit: 0.22, markScale: 90, lineStart: 50, lineEnd: 50 }
+  const parts = compute(parseProject(JSON.stringify(p)))
+  for (const q of parts) {
+    if (q.wheel !== undefined) assert.equal(q.outline[0].length, 220)
+    assert.equal(q.cuts[0].w, p.axle + (q.wheel === undefined ? 0.22 : 0.62))
+  }
+  p.tune.teeth = 1e6
+  assert.throws(() => parseProject(JSON.stringify(p)))
+})
+test('initiative slot heights, clearance and custom ranks are linked', () => {
+  const p = example('spire', 4)
+  const old = compute(p)
+  p.tune = { slotHeight: 20, tagFit: 0.7, spacing: 6, rankWidth: 56, baseRadius: 70, ranks: 'А, Б, В' }
+  const parts = compute(parseProject(JSON.stringify(p)))
+  const ranks = parts.filter((q) => q.id.startsWith('rank'))
+  assert.equal(ranks[0].h, 19.3)
+  assert.equal(ranks[0].w, 56)
+  assert.equal(ranks[0].pos[1] - ranks[1].pos[1], 26)
+  assert.notDeepEqual(ranks[0].engrave, old.find((q) => q.id === ranks[0].id).engrave)
+  assert.equal(parts.find((q) => q.id === 'plinth0').w, 140)
+})
+test('clock labels and sunrise can be changed without changing the wheel path', () => {
+  const p = example('daywheel')
+  const old = compute(p).at(-1)
+  p.tune = { day: '★', night: '○', hoursText: 'А,Б,В', dayStart: 18 }
+  const wheel = compute(parseProject(JSON.stringify(p))).at(-1)
+  assert.deepEqual(old.tool, wheel.tool)
+  assert.notDeepEqual(old.engrave, wheel.engrave)
 })

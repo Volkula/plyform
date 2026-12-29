@@ -63,6 +63,7 @@ export function edgeEditor(p, parts, picked, save, through) {
     for (const [key] of fields) find('.param-' + key).value = a[key]
     for (const k of edges) find('[data-op=side-' + k + ']').classList.toggle('active', k === a.edge)
     const scene = parts.map((q) => (q === target ? { ...q, swing: a, hidden: false } : q))
+    if (!drag) delete view.frame
     const cam = render(canvas, prepare(scene, p), p, view, target.id, 1, !!drag)
     if (!view.frame) view.frame = cam.bounds
   }

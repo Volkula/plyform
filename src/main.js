@@ -1,5 +1,6 @@
+import { tuning } from './tuning.js'
 import { detailEditor } from './detail-editor.js'
-import { canSwing, dragAngle, poseParts } from './motion.js'
+import { canSwing, defaultSwing, dragAngle, poseParts } from './motion.js'
 import { edgeEditor } from './edge-editor.js'
 import { exportPack } from './export-pack.js'
 import { dungeonEditor } from './board-editor.js'
@@ -423,7 +424,32 @@ function counterSettings() {
         toggle('Насечки на ободе', 'grip', p.grip) +
         `<small>Панель ${round(w)} × ${round(h)} мм<br>Толщина сборки ${stack} мм</small>`,
     ) +
+    precisionSettings('counter') +
     globalFields()
+  )
+}
+function precisionSettings(kind) {
+  if (!Object.hasOwn(tuning, kind)) return ''
+  return block(
+    'Точная настройка',
+    tuning[kind]
+      .map(([k, title, def, min, max, step, unit]) => {
+        const value =
+          p.tune?.[k] ??
+          (k === 'tagFit'
+            ? Math.max(def, p.fit)
+            : k === 'toothDepth'
+              ? def * (counterSize(p).factors?.[0] ?? counterSize(p).k)
+              : def)
+        return typeof def === 'number'
+          ? field(title, 'tune.' + k, value, min, max, step, unit)
+          : `<label>${title}<input data-key="tune.${k}" maxlength="200" value="${esc(value)}" placeholder="${min}"></label>`
+      })
+      .join('') +
+      (kind === 'counter'
+        ? '<small>Деления указаны в процентах радиуса. Одинаковые значения скроют их.</small>'
+        : '<small>Введите метки через запятую. Пустое место сохранит номер позиции.</small>') +
+      btn('resetTune', RotateCcw, 'Сбросить настройку', 'bordered full'),
   )
 }
 function properties() {
@@ -519,6 +545,7 @@ function properties() {
           k.tip +
           '</small>',
       ) +
+      precisionSettings(k.kind) +
       globalFields() +
       quality()
   } else if (!q) {
@@ -553,7 +580,15 @@ function properties() {
           field(p.type === 'shelf' ? 'Полки' : 'Разделители', 'rows', p.rows, 0, 10, 1, 'шт') +
           (p.type === 'shelf'
             ? ''
-            : toggle('Ручки', 'handle', p.handle) + toggle('Крышка', 'lid', p.lid)),
+            : toggle('Ручки', 'handle', p.handle) +
+              toggle('Крышка', 'lid', p.lid) +
+              (p.lid
+                ? toggle('Накладная без шипов', 'overlay', !!p.overlay) +
+                  (p.overlay
+                    ? field('Свес крышки', 'overhang', p.overhang ?? 2, 0, 40) +
+                      field('Зазор над стенкой', 'lidGap', p.lidGap ?? 0, 0, 10)
+                    : '')
+                : '')),
       )
     html += quality()
   } else {
@@ -1100,7 +1135,7 @@ function favoritePanel() {
   const html = picks
     .map(([op, ic, name]) => btn(op, ic, '<span>' + esc(name) + '</span>', 'shortcut', name))
     .join('')
-  return `<section class="favorites"><div><b><span>★</span> Избранное</b>${btn('templates', null, 'Шаблоны', 'bordered', 'Шаблоны и избранное')}</div>${picks.length ? '<nav>' + html + '</nav>' : '<small>Отметьте ★ в шаблонах, проектах или библиотеке.</small>'}</section>`
+  return `<section class="favorites"><div><b><span>★</span> Избранное</b>${btn('templates', null, 'Изменить', 'bordered', 'Шаблоны и избранное')}</div>${picks.length ? '<nav>' + html + '</nav>' : '<small>Отметьте ★ в шаблонах, проектах или библиотеке.</small>'}</section>`
 }
 function templates() {
   const { pins, projects } = shelf()
@@ -1142,6 +1177,11 @@ function action(code) {
     q = selected()
   if (dialog.open) dialog.close()
   switch (a) {
+    case 'resetTune':
+      change(() => {
+        delete p.tune
+      })
+      break
     case 'fine':
       detailEditor(p, q, (changes, id) =>
         change(() => {
@@ -1642,7 +1682,7 @@ document.addEventListener('change', (e) => {
   const input = e.target,
     key = input.dataset.key
   if (!key) return
-  if (input.value.trim() === '' && key !== 'caption') {
+  if (input.value.trim() === '' && key !== 'caption' && !key.startsWith('tune.')) {
     ui()
     return
   }
@@ -1658,7 +1698,11 @@ document.addEventListener('change', (e) => {
   const [scope, k] = key.split('.'),
     q = selected()
   change(() => {
-    if (key === 'twelve') {
+    if (scope === 'tune') {
+      if (input.value.trim() === '') {
+        if (p.tune) delete p.tune[k]
+      } else (p.tune ??= {})[k] = value
+    } else if (key === 'twelve') {
       p.hours = value ? 12 : 24
       p.hour = (p.hour || 0) % p.hours
     } else if (key === 'diameter' && p.housing) {
@@ -2038,6 +2082,25 @@ new ResizeObserver(() => draw()).observe($('#workspace'))
 update()
 // These entry points stage a draft. Opening a link must never overwrite the saved assembly.
 const launch = new URLSearchParams(window.location.search).get('tool')
+if (launch === 'opening') {
+  function make(t) {
+    const sample = {
+      ...preset('box'),
+      name: 'Шкатулка · подвижная крышка',
+      t,
+      overlay: true,
+      w: 160,
+      d: 100,
+      h: 65,
+    }
+    sample.changes.top = { swing: { ...defaultSwing({ axis: 1 }), angle: 55, pin: 3 } }
+    return sample
+  }
+  preview(make(p.t === 4 ? 4 : 3), openProject, {
+    make,
+    tip: 'Откройте в редакторе и потяните за крышку вверх или вниз. В «Оси и открывание» можно перенести ось на другое ребро. Для изготовления подберите накладные петли отдельно.',
+  })
+}
 if (rooms.some((r) => r.id === launch)) dungeonEditor(p, openProject, launch)
 if (launch === 'initiative' || launch === 'dungeon' || launch === 'library') action(launch)
 if (['spire', 'folio', 'ribbon', 'daywheel', 'sentinel', 'oaktower'].includes(launch))

@@ -352,7 +352,7 @@ export function guidePage(p, parts, page, create = makeCanvas) {
       step(
         1,
         'Оси и диски',
-        `Оси Ø ${p.axle} мм, ${p.digits} шт. Отверстия в крышках Ø ${round(p.axle + 0.15)} мм, в дисках Ø ${round(p.axle + 0.45)} мм. Уложите диски метками вверх и совместите первые знаки с окнами.`,
+        `Оси Ø ${p.axle} мм, ${p.digits} шт. Отверстия в крышках Ø ${round(p.axle + (p.tune?.capFit ?? 0.15))} мм, в дисках Ø ${round(p.axle + (p.tune?.discFit ?? 0.45))} мм. Уложите диски метками вверх и совместите первые знаки с окнами.`,
       )
       step(
         2,

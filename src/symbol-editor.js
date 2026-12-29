@@ -55,7 +55,7 @@ export function symbolEditor(p, accept) {
       `<g transform="scale(${1 / k}) rotate(${(-360 * j) / labels().length}) translate(${-r} ${-r})">
  <path d="${pathData(disk.outline)}" fill="#f4d4a0" stroke="#955527" stroke-width="${0.32 * k}"/>
  <path d="${strokeData(disk.engrave)}" stroke="#663913" fill="none" stroke-width="${0.22 * k}" stroke-linecap="round"/>
- <circle cx="${r}" cy="${r}" r="${(p.axle + 0.45) / 2}" fill="#fff" stroke="#955527" stroke-width=".25"/></g>
+ <circle cx="${r}" cy="${r}" r="${(p.axle + (p.tune?.discFit ?? 0.45)) / 2}" fill="#fff" stroke="#955527" stroke-width=".25"/></g>
  <rect x="${u - w / (2 * k)}" y="${v - h / (2 * k)}" width="${w / k}" height="${h / k}" rx="${(Math.min(w, h) * 0.14) / k}" fill="#00b79b" fill-opacity=".1" stroke="#008578" stroke-width=".43"/>
  <g text-anchor="middle" font-size="2" fill="#294153"><text y="30">Диск ${i + 1} · Ø ${round(2 * r)} мм</text><text y="33">Окно ${round(w)} × ${round(h)} мм</text></g>`
   }

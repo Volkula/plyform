@@ -170,6 +170,10 @@ click('model')
 click('digits:5')
 set('scale.1', 6)
 assert.equal(state().scales[1], 6)
+set('tune.teeth', 55)
+assert.equal(state().tune.teeth, 55)
+click('resetTune')
+assert.equal(state().tune, undefined)
 click('fine')
 const fineField = (key, value) => {
   const input = $('[data-fine=' + key + ']')
@@ -183,6 +187,28 @@ fineField('cx', 23)
 op('saveFine')
 assert.equal(state().changes.face.fine.holes[0].w, 4.125)
 assert.equal(state().changes.face.fine.more[0].x, 23)
+click('undo')
+globalThis.DOMPoint = class {
+  constructor(x, y) {
+    this.x = x
+    this.y = y
+  }
+  matrixTransform() {
+    return this
+  }
+}
+click('art')
+op('crop')
+const inkPaper = $('.paper')
+inkPaper.setPointerCapture = () => {}
+inkPaper.getScreenCTM = () => ({ inverse: () => null })
+inkPaper.onpointerdown({ clientX: 0, clientY: 0, pointerId: 1 })
+inkPaper.onpointermove({ clientX: 999, clientY: 999, pointerId: 1 })
+inkPaper.onpointerup()
+op('sign♥')
+op('keep')
+assert.equal(state().changes.face.masks.length, 1)
+assert.equal(state().changes.face.art[0].text, '♥')
 click('undo')
 click('art')
 op('text')
@@ -238,15 +264,6 @@ op('draw')
 const paper = $('.dialMap')
 paper.setPointerCapture = () => {}
 paper.getScreenCTM = () => ({ inverse: () => null })
-globalThis.DOMPoint = class {
-  constructor(x, y) {
-    this.x = x
-    this.y = y
-  }
-  matrixTransform() {
-    return this
-  }
-}
 for (const [x, y] of [
   [-108, -60],
   [108, -60],
