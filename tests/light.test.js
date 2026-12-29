@@ -30,7 +30,7 @@ for (const t of [3, 4]) {
   })
   test('tower dowels pass through all three leaves and the base receives one tenon · ' + t, () => {
     const p = example('spire', t)
-    const q = compute({ ...p, pinD: 2.5 })
+    const q = compute({ ...p, autoPins: true, pinD: 2.5 })
     assert.equal(q[0].cuts[0].h, t * 3 + p.fit)
     for (const leaf of q.slice(1, 4)) {
       assert.deepEqual(leaf.cuts, q[1].cuts)
@@ -46,7 +46,7 @@ for (const t of [3, 4])
         const b = makeBoard()
         b.magnets = magnets
         const tile = putTile(b, 4, 5, 0, 'stairs', d)
-        const p = { ...preset('dungeon'), light: true, board: b, t }
+        const p = { ...preset('dungeon'), light: true, autoPins: true, board: b, t }
         const q = compute(p)
         const floors = q.filter((a) => a.id.endsWith('floor'))
         assert.equal(q.filter((a) => a.magnetFrame).length, magnets ? floors.length * 4 : 0)

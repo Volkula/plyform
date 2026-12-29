@@ -119,7 +119,7 @@ export function example(id, t = 3) {
   const k = catalogue.find((k) => k.id === id)
   if (!k) throw Error('Нет такого примера')
   const p = { ...preset(k.type), ...structuredClone(k.params), name: k.name, t }
-  if (k.type === 'dungeon') p.light = true
+  if (k.type === 'dungeon') Object.assign(p, { light: true, autoPins: false })
   if (k.type === 'kit') {
     const { caption, count, unit } = recipe(id)
     if (recipe(id).kind === 'fold')
@@ -131,6 +131,7 @@ export function example(id, t = 3) {
           icon: name === 'Бард' ? 'lyre' : ['star', 'shield', 'gem', 'heart', 'night', 'orbit'][id % 6],
         }))
     if (['tower', 'vault', 'fold', 'socket'].includes(k.kind)) p.light = true
+    if (['tower', 'fold'].includes(k.kind)) p.autoPins = false
     Object.assign(p, { kit: id, caption, count, unit, depth: 23, handle: false, cols: 0, rows: 0 })
   }
   if (id === 'mimic') {

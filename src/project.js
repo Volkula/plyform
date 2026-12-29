@@ -152,6 +152,11 @@ export function parseProject(text) {
   )
   if ('tune' in p) checkTuning(p.tune, check, n)
   if ('light' in p) check(typeof p.light === 'boolean')
+  if ('autoPins' in p) check(typeof p.autoPins === 'boolean')
+  // Earlier light builds always included registration holes. Keep the
+  // original cut plan when loading such projects, even after a mode change.
+  else if (p.type === 'dungeon' || (p.type === 'kit' && ['fold', 'tower'].includes(recipe(p.kit)?.kind)))
+    p.autoPins = !!p.light
   if ('pinD' in p) n(p.pinD, 1.5, 3.5)
   if ('overlay' in p) check(typeof p.overlay === 'boolean')
   if ('overhang' in p) n(p.overhang, 0, 40)

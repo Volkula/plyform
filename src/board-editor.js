@@ -122,6 +122,8 @@ export function dungeonEditor(current, open, sample) {
  <div class="row">Фанера ${button('ply-3', '3 мм')}${button('ply-4', '4 мм')}</div>
  ${inputs.slice(0, 2).map(input).join('')}
  <label><input type="checkbox" class="lightBoard"> Облегчённая сборка</label>
+ <label><input type="checkbox" class="autoPins"> Штифты</label>
+ <label class="pinDiameter">Отверстие Ø, мм<input type="number" class="boardPinD" step="0.05" min="1.5" max="3.5"></label>
  <small class="lightInfo"></small>
  <label><input type="checkbox" class="universal"> Пазы на всех сторонах</label>
  <label><input type="checkbox" class="magnets"> Магнитные стыки</label>
@@ -255,11 +257,20 @@ export function dungeonEditor(current, open, sample) {
     for (const [key, , , , , def] of inputs) find('.m-' + key).value = b[key] ?? def
     for (const key of ['universal', 'magnets']) find('.' + key).checked = b[key]
     find('.lightBoard').checked = !!p.light
+    find('.autoPins').checked = !!p.autoPins
+    find('.pinDiameter').hidden = !p.autoPins
+    find('.boardPinD').value = p.pinD ?? 2.5
     find('.lightInfo').textContent = p.light
       ? b.magnets
-        ? 'Пол и четыре магнитные рейки на штифтах. Под верхними площадками есть опорный лист.'
+        ? 'Пол и четыре магнитные рейки. Под верхними площадками есть опорный лист.'
         : 'Однослойный пол. Опорный лист добавляется только на верхнем этаже.'
       : 'Три сплошных слоя на каждой плитке.'
+    if (p.light && !b.magnets && !b.tiles.some((c) => c.l))
+      find('.lightInfo').textContent += ' У однослойного пола нет отверстий под штифты.'
+    else
+      find('.lightInfo').textContent += p.autoPins
+        ? ' Слои совмещаются по отверстиям под штифты.'
+        : ' Соедините слои клеем.'
     find('.magnetConfig').hidden = !b.magnets
     find('.stockMap').textContent =
       `${countMagnets(b)} шт. · блок ${b.block} × ${p.t >= 3 ? 3 : 2} × ${b.depth} мм. Полюса на гранях ${b.block} × ${p.t >= 3 ? 3 : 2}. Вставляйте наружу указанным полюсом. Высоту гнезда задаёт фанера.`
@@ -321,7 +332,7 @@ export function dungeonEditor(current, open, sample) {
   picker.onchange = () => {
     if (picker.value)
       edit(() => {
-        p = { ...fresh(picker.value), t: p.t }
+        p = { ...fresh(picker.value), t: p.t, autoPins: p.autoPins, pinD: p.pinD }
         level = 0
         whole = false
         fit()
@@ -338,6 +349,14 @@ export function dungeonEditor(current, open, sample) {
   find('.lightBoard').onchange = (e) =>
     edit(() => {
       p.light = e.target.checked
+    })
+  find('.autoPins').onchange = (e) =>
+    edit(() => {
+      p.autoPins = e.target.checked
+    })
+  find('.boardPinD').onchange = (e) =>
+    edit(() => {
+      p.pinD = Math.min(3.5, Math.max(1.5, Number(e.target.value)))
     })
   for (const key of ['universal', 'magnets'])
     find('.' + key).onchange = (e) => edit(() => (p.board[key] = e.target.checked))
@@ -375,6 +394,7 @@ export function dungeonEditor(current, open, sample) {
         p = {
           ...fresh('starter'),
           light: !!p.light,
+          autoPins: !!p.autoPins,
           pinD: p.pinD,
           t: p.t,
           board: { ...makeBoard(), ...b, tiles: [] },

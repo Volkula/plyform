@@ -457,16 +457,18 @@ function precisionSettings(kind) {
 }
 function lightControls(kind) {
   if (!['vault', 'tower', 'socket', 'fold', 'dungeon'].includes(kind)) return ''
+  const supportsPins =
+    kind === 'dungeon' || kind === 'tower' || (kind === 'fold' && !(p.single ?? p.kit === 'folio'))
+  const guide = lightSteps(p, kind)
   return (
     toggle('Облегчённая сборка', 'light', !!p.light) +
-    (p.light
-      ? (kind === 'tower' || kind === 'dungeon' || (kind === 'fold' && !(p.single ?? p.kit === 'folio'))
+    (supportsPins
+      ? toggle('Штифты', 'autoPins', !!p.autoPins) +
+        (p.autoPins
           ? field('Отверстие Ø', 'pinD', p.pinD ?? (kind === 'dungeon' ? 2.5 : 3), 1.5, 3.5, 0.05)
-          : '') +
-        '<small>' +
-        esc(lightSteps(p, kind).join(' ')) +
-        '</small>'
-      : '')
+          : '')
+      : '') +
+    (guide ? '<small>' + esc(guide.join(' ')) + '</small>' : '')
   )
 }
 function layoutControls() {

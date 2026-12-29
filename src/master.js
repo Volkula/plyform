@@ -58,7 +58,7 @@ export function tower(p, add, round, team, emblem) {
   const floor = p.light ? 0 : t,
     tenon = p.light ? t : 2 * t
   const pins = () =>
-    p.light ? [17, H - 27].map((y) => hole(18, y, p.pinD ?? 3, p.pinD ?? 3, 'circle')) : []
+    p.autoPins ? [17, H - 27].map((y) => hole(18, y, p.pinD ?? 3, p.pinD ?? 3, 'circle')) : []
   const half = [
     [13, 0],
     [13, tenon],
@@ -309,7 +309,7 @@ export function foldingScreen(p, add, round, team, emblem) {
     return cuts
   }
   const links = (x) =>
-    p.light ? [10, H / 2, H - 10].map((y) => hole(x, y, p.pinD ?? 3, p.pinD ?? 3, 'circle')) : []
+    p.autoPins ? [10, H / 2, H - 10].map((y) => hole(x, y, p.pinD ?? 3, p.pinD ?? 3, 'circle')) : []
   const marks = [],
     members = team(p)
   for (let i = 0; i < n; i++) {

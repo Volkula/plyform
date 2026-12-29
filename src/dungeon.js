@@ -222,10 +222,18 @@ export function dungeonParts(p, panel) {
             ]),
       ]
       const h = top + (up ? t : 0)
-      // Adjacent modules meet at a butt joint. At a corner, shorten just
-      // the Z-running wall to clear the full-width X-running panel.
-      const left = horizontal || !edges[0] ? end - 0.1 : 0
-      const right = horizontal || !edges[2] ? end - 0.1 : 0
+      // Continue tall panels through the corner. A low barricade must
+      // never remove the strip of wall above its own top. For equal
+      // heights the X panel has priority, as on existing builds.
+      function extension(neighbour) {
+        if (!neighbour) return end - 0.1
+        const full = edge !== 'b',
+          otherFull = neighbour !== 'b'
+        const through = full === otherFull ? horizontal : full
+        return through ? end - 0.1 : 0
+      }
+      const left = extension(edges[horizontal ? 3 : 0])
+      const right = extension(edges[horizontal ? 1 : 2])
       const span = w + left + right
       const start = origin.slice()
       start[horizontal ? 0 : 2] -= left
@@ -238,7 +246,18 @@ export function dungeonParts(p, panel) {
           ]),
         )
       add('edge' + d, borders[edge] + (up ? ' · опора' : ''), axis, start, span, h, {
-        outline: [outline.map(([x, y]) => [x === 0 ? 0 : x === w ? span : x + left, y])],
+        // Only move the four outer corners. A flush tenon can also
+        // have x=0 or x=w, but must stay aligned with its floor slot.
+        outline: [
+          outline.map(([x, y], i) => [
+            i === 0 || i === outline.length - 1
+              ? 0
+              : i === lip.length - 1 || i === lip.length
+                ? span
+                : x + left,
+            y,
+          ]),
+        ],
         engrave,
       })
       if (edge === 'd') {
@@ -345,15 +364,7 @@ export function dungeonParts(p, panel) {
         )
       }
     }
-    if (p.light) tileRails(p, add, X, Y, Z, s, upper, bottom, pockets, polarity, !!c.l)
-    else {
-      add('base', 'Низ', 1, [X, Y, Z], s, s, { cuts: bottom })
-      add('core', b.magnets ? 'Магнитная рамка' : 'Сердечник', 1, [X, Y + t, Z], s, s, {
-        cuts: pockets,
-        engrave: polarity.flat(),
-        magnetFrame: true,
-      })
-    }
+    tileRails(p, add, X, Y, Z, s, upper, bottom, pockets, polarity, !!c.l)
     add('floor', surfaces[c.kind], 1, [X, Y + 2 * t, Z], s, s, {
       cuts: upper,
       engrave: c.kind === 'stairs' ? [] : ground(c.kind, s, b),

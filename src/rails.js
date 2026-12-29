@@ -15,7 +15,7 @@ export function tileRails(p, add, X, Y, Z, s, upper, bottom, pockets, polarity, 
         limit,
     )
   }
-  if (b.magnets) {
+  if (p.light && b.magnets) {
     // Do not split a pocket at the butt joint between long and short rails.
     const clear = (s * (b.magInset ?? 27)) / 100 - (b.block + b.clearance) / 2 - rail
     if (clear < 2 || b.depth + b.clearance / 2 > rail - 2)
@@ -30,26 +30,27 @@ export function tileRails(p, add, X, Y, Z, s, upper, bottom, pockets, polarity, 
         dy = along ? side : start
       const cuts = pockets.slice(d * 2, d * 2 + 2).map((c) => ({ ...c, x: c.x - dx, y: c.y - dy }))
       const marks = polarity[d].map((g) => g.map(([x, y]) => [x - dx, y - dy]))
-      for (const far of [false, true]) {
-        let found = false
-        for (let i = start + 3.75; i <= s / 2 - 3.3 && !found; i += 0.25) {
-          for (const inset of [3.75, 4.1, 3.4]) {
-            const v = low ? inset : s - inset,
-              at = far ? s - i : i
-            const x = along ? at : v,
-              y = along ? v : at
-            if (!safe(x, y)) continue
-            pins.push(hole(x, y))
-            cuts.push(hole(x - dx, y - dy))
-            found = true
-            break
+      if (p.autoPins)
+        for (const far of [false, true]) {
+          let found = false
+          for (let i = start + 3.75; i <= s / 2 - 3.3 && !found; i += 0.25) {
+            for (const inset of [3.75, 4.1, 3.4]) {
+              const v = low ? inset : s - inset,
+                at = far ? s - i : i
+              const x = along ? at : v,
+                y = along ? v : at
+              if (!safe(x, y)) continue
+              pins.push(hole(x, y))
+              cuts.push(hole(x - dx, y - dy))
+              found = true
+              break
+            }
           }
+          if (!found)
+            throw Error(
+              'Штифт не помещается на рейке. Увеличьте клетку или уменьшите отверстие под штифт.',
+            )
         }
-        if (!found)
-          throw Error(
-            'Штифт не помещается на рейке. Увеличьте клетку или уменьшите отверстие под штифт.',
-          )
-      }
       add(
         'rail' + d,
         'Магнитная рейка · ' + ['С', 'В', 'Ю', 'З'][d],
@@ -60,7 +61,7 @@ export function tileRails(p, add, X, Y, Z, s, upper, bottom, pockets, polarity, 
         { magnetFrame: true, cuts, engrave: marks },
       )
     }
-  } else if (elevated) {
+  } else if (p.autoPins && (elevated || !p.light)) {
     for (const x of [3.6, s - 3.6])
       for (const y of [3.6, s - 3.6]) {
         if (!safe(x, y)) throw Error('Штифт рядом с пазом. Уменьшите отверстие или ширину шипа.')
@@ -68,7 +69,14 @@ export function tileRails(p, add, X, Y, Z, s, upper, bottom, pockets, polarity, 
       }
   }
   upper.push(...pins)
-  if (elevated)
+  if (!p.light) {
+    add('base', 'Низ', 1, [X, Y, Z], s, s, { cuts: [...bottom, ...pins] })
+    add('core', b.magnets ? 'Магнитная рамка' : 'Сердечник', 1, [X, Y + t, Z], s, s, {
+      cuts: [...pockets, ...pins],
+      engrave: polarity.flat(),
+      magnetFrame: true,
+    })
+  } else if (elevated)
     add('base', 'Опора верхнего этажа', 1, [X, Y + (b.magnets ? 0 : t), Z], s, s, {
       cuts: [...bottom, ...pins],
     })
