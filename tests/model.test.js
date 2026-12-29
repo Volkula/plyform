@@ -49,7 +49,10 @@ test('kerf on perimeter and hole, thin web location', () => {
 test('DXF round trip, SVG in millimetres', async () => {
   const sheet = layout(compute(preset('tray')), 600, 400)[0]
   const groups = await readVector(dxf(sheet, 600, 400), 'dxf')
-  assert.deepEqual(groups.map((g) => bounds(g).w).sort(), sheet.map(({ q }) => bounds(q.tool).w).sort())
+  assert.deepEqual(
+    groups.map((g) => bounds(g).w).sort(),
+    sheet.map(({ q }) => bounds(q.flatTool).w).sort(),
+  )
   assert.match(svg(sheet, 600, 400), /width="600mm"/)
 })
 test('reject oversize, do not silently crop', () => {
@@ -85,7 +88,10 @@ test('SVG round trip with transforms, millimetres and holes', async () => {
   assert.equal(bounds(groups[0]).w, 50)
   const sheet = layout(compute(preset('tray')), 600, 400)[0]
   const result = await readVector(svg(sheet, 600, 400), 'svg')
-  assert.deepEqual(result.map((g) => bounds(g).w).sort(), sheet.map(({ q }) => bounds(q.tool).w).sort())
+  assert.deepEqual(
+    result.map((g) => bounds(g).w).sort(),
+    sheet.map(({ q }) => bounds(q.flatTool).w).sort(),
+  )
 })
 
 test('snap tracks thickness and parent dimensions through save and reload', async () => {

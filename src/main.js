@@ -1,3 +1,4 @@
+import { formats, spacing, compareSheets } from './nesting.js'
 import { tuning } from './tuning.js'
 import { detailEditor } from './detail-editor.js'
 import { canSwing, defaultSwing, dragAngle, poseParts } from './motion.js'
@@ -277,10 +278,11 @@ function update() {
   items = prepare(parts, p)
   layoutError = ''
   try {
-    sheets = layout(parts, p.sheetW, p.sheetH)
-    sheet = Math.min(sheets.length - 1, sheet)
+    sheets = layout(parts, p.sheetW, p.sheetH, p)
+    sheet = Math.max(0, Math.min(sheets.length - 1, sheet))
   } catch (e) {
     sheets = []
+    sheet = 0
     layoutError = e.message
   }
   ui()
@@ -452,20 +454,39 @@ function precisionSettings(kind) {
       btn('resetTune', RotateCcw, 'Сбросить настройку', 'bordered full'),
   )
 }
+function layoutControls() {
+  const { turn, gap, margin } = spacing(p)
+  const net = parts.reduce((a, q) => a + q.paths.reduce((sum, path) => sum + area(path), 0), 0)
+  const made = sheets[sheet] || []
+  return (
+    seg(
+      Object.entries(formats).map(([k, [w, h]]) => [
+        'stock:' + k,
+        k,
+        (w === p.sheetW && h === p.sheetH) || (w === p.sheetH && h === p.sheetW),
+      ]),
+    ) +
+    btn('chooseStock', LayoutGrid, 'Подобрать формат', 'bordered full') +
+    field('Ширина', 'sheetW', p.sheetW, 50, 5000, 1) +
+    field('Высота', 'sheetH', p.sheetH, 50, 5000, 1) +
+    btn('swapStock', RotateCcw, 'Повернуть лист', 'bordered full') +
+    field('Поля', 'sheetMargin', margin, 0, 100) +
+    field('Между деталями', 'sheetGap', gap, 0.1, 100) +
+    toggle('Поворот на 90°', 'sheetTurn', turn) +
+    (layoutError
+      ? `<span class="warn">${esc(layoutError)}</span>`
+      : `<b>Лист ${sheet + 1} из ${sheets.length} · ${made.length} дет.</b>
+ <small>Детали занимают ${Math.round(net / 100)} см² · ${Math.round((net * 100) / (sheets.length * p.sheetW * p.sheetH))}% всех листов. Повернуто на листе · ${made.filter((v) => v.rotation).length}.</small>`) +
+    '<small>Раскладка обновляется автоматически. Чтобы сохранить направление волокон, отключите поворот деталей.</small>' +
+    btn('export', Download, 'Экспорт раскроя', 'full primary')
+  )
+}
 function properties() {
   const q = selected(),
     c = currentCut()
   let html = ''
   if (mode === 'sheet') {
-    html += block(
-      'Рабочее поле',
-      field('Ширина', 'sheetW', p.sheetW, 50, 5000, 1) +
-        field('Высота', 'sheetH', p.sheetH, 50, 5000, 1) +
-        (layoutError
-          ? `<span class="warn">${esc(layoutError)}</span>`
-          : `<b>Лист ${sheet + 1} из ${sheets.length}</b><small>Зазор 4 мм · без поворота деталей</small>`) +
-        btn('export', Download, 'Экспорт раскроя', 'full primary'),
-    )
+    html += block('Автокомпоновка', layoutControls())
     if (q) html += block('Выбрано', head(esc(q.name)) + btn('edit', Pencil, 'К контуру', 'bordered'))
     html += globalFields()
   } else if (p.type === 'counter' && (!q || q.counter)) {
@@ -796,7 +817,7 @@ function controls() {
    }
    ${model && !exploding && p.kit === 'daywheel' ? `<div class="float dialpad turnControl">${btn('hour:-1', null, '‹', '', 'Назад')}<b>Час ${p.hour || p.hours || 24}</b>${btn('hour:1', null, '›', '', 'Вперёд')}</div>` : ''}
    ${model && !exploding && isRack(p) && p.flags !== false ? `<div class="float dialpad turnControl">${btn('advance:-1', null, '‹', '', 'Предыдущий ход')}<b>Ход ${(p.turn || 0) + 1} · ${esc(team(p)[p.turn || 0].name)}</b>${btn('advance:1', null, '›', '', 'Следующий ход')}</div>` : ''}
-   ${!model ? `<div class="float info">${shape ? (['path', 'outline'].includes(interaction) ? btn('finish', Check, 'Замкнуть · ' + draft.length, 'primary') : btn('editName', Pencil, esc(selected().name))) : btn('prev', null, '‹', '', 'Назад', !sheet) + 'Лист ' + (sheet + 1) + ' / ' + sheets.length + btn('next', null, '›', '', 'Вперёд', sheet + 1 >= sheets.length)}</div>` : ''}`
+   ${!model ? `<div class="float info">${shape ? (['path', 'outline'].includes(interaction) ? btn('finish', Check, 'Замкнуть · ' + draft.length, 'primary') : btn('editName', Pencil, esc(selected().name))) : layoutError ? 'Не помещается' : btn('prev', null, '‹', '', 'Назад', !sheet) + 'Лист ' + (sheet + 1) + ' / ' + sheets.length + btn('next', null, '›', '', 'Вперёд', sheet + 1 >= sheets.length)}</div>` : ''}`
 }
 function status() {
   const warnings = parts.filter((q) => q.warnings.length)
@@ -1496,6 +1517,36 @@ function action(code) {
       if (parts.length) select(active || parts[0].id, 'shape')
       else openAdd()
       break
+    case 'chooseStock': {
+      const choices = compareSheets(parts, p, layout)
+      modal(
+        'Подобрать формат',
+        '<small>Сначала варианты с меньшей суммарной площадью листов. Размеры деталей сохраняются.</small>' +
+          (choices
+            .map(({ key, width, height, count, area }) =>
+              entry(
+                'stock:' + width + 'x' + height,
+                LayoutGrid,
+                key + ' · ' + width + ' × ' + height + ' мм',
+                count + ' л. · ' + round(area / 1e6) + ' м²',
+              ),
+            )
+            .join('') ||
+            '<p>Детали не помещаются даже на A2. Проверьте поля, поворот или задайте свой размер.</p>'),
+      )
+      break
+    }
+    case 'stock':
+    case 'swapStock':
+      change(() => {
+        const size =
+          a === 'swapStock' ? [p.sheetH, p.sheetW] : formats[arg] || arg.split('x').map(Number)
+        ;[p.sheetW, p.sheetH] = size
+        sheet = 0
+        zoom2 = 1
+        offset2 = [0, 0]
+      })
+      break
     case 'sheet':
       select(active, 'sheet')
       break
@@ -1698,6 +1749,7 @@ document.addEventListener('change', (e) => {
   const [scope, k] = key.split('.'),
     q = selected()
   change(() => {
+    if (key.startsWith('sheet')) sheet = 0
     if (scope === 'tune') {
       if (input.value.trim() === '') {
         if (p.tune) delete p.tune[k]

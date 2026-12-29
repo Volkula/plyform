@@ -1,3 +1,4 @@
+import { nest } from './nesting.js'
 import { detailed } from './detail.js'
 import { configureMotion } from './motion.js'
 import { dungeonParts } from './dungeon.js'
@@ -498,32 +499,8 @@ export function compute(p) {
   for (const q of parts) finish(q, p)
   return parts
 }
-export function layout(parts, width, height) {
-  const sheets = [[]],
-    gap = 4
-  let x = gap,
-    y = gap,
-    row = 0
-  for (const q of [...parts].sort((a, b) => b.h - a.h)) {
-    if (!q.tool.length) throw Error('Пустая деталь «' + q.name + '»')
-    const box = bounds(q.flatTool)
-    if (box.w + 2 * gap > width || box.h + 2 * gap > height)
-      throw Error('Увеличьте лист для детали «' + q.name + '»')
-    if (x + box.w + gap > width) {
-      x = gap
-      y += row + gap
-      row = 0
-    }
-    if (y + box.h + gap > height) {
-      sheets.push([])
-      x = y = gap
-      row = 0
-    }
-    sheets.at(-1).push({ q, x: round(x - box.x), y: round(y - box.y) })
-    x += box.w + gap
-    row = Math.max(row, box.h)
-  }
-  return sheets
+export function layout(parts, width, height, settings = {}) {
+  return nest(parts, width, height, settings, bounds)
 }
 
 export function gauge(t, kerf) {

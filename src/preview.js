@@ -65,7 +65,7 @@ export function preview(p, open, options = {}) {
     sheets = []
     const errors = parts.flatMap((q) => q.warnings)
     try {
-      sheets = layout(parts, p.sheetW, p.sheetH)
+      sheets = layout(parts, p.sheetW, p.sheetH, p)
     } catch (err) {
       errors.push(err.message)
     }

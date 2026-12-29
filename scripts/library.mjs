@@ -17,7 +17,7 @@ for (const [i, k] of catalogue.entries()) {
     const p = example(k.id, t),
       base = t + 'mm/' + dir + '/' + k.id + '-' + t + 'mm'
     files[base + '.json'] = strToU8(JSON.stringify(p, null, 2))
-    const sheets = layout(compute(p), p.sheetW, p.sheetH)
+    const sheets = layout(compute(p), p.sheetW, p.sheetH, p)
     sheets.forEach((sheet, j) => {
       const stem = base + '-' + (j + 1)
       files[stem + '.svg'] = strToU8(svg(sheet, p.sheetW, p.sheetH))

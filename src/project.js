@@ -287,6 +287,9 @@ export function parseProject(text) {
   n(p.kerf, 0, 0.8)
   n(p.pitch, 3, 80)
   n(p.weak, 0.5, 12)
+  if ('sheetTurn' in p) check(typeof p.sheetTurn === 'boolean')
+  if ('sheetMargin' in p) n(p.sheetMargin, 0, 100)
+  if ('sheetGap' in p) n(p.sheetGap, 0.1, 100)
   n(p.sheetW, 50, 5000)
   n(p.sheetH, 50, 5000)
   if (p.magnetPairs !== undefined) {

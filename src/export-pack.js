@@ -1,4 +1,5 @@
 import { zipSync, strToU8 } from 'three/addons/libs/fflate.module.js'
+import { spacing } from './nesting.js'
 import { svg, dxf } from './io.js'
 import { countMagnets, connections, location, segments, borders, surfaces } from './board.js'
 
@@ -8,6 +9,7 @@ export function exportPack(p, sheets) {
   const notes = [
     p.name,
     `Фанера ${p.t} мм · ${sheets.length} л. ${p.sheetW} × ${p.sheetH} мм`,
+    `Поле ${spacing(p).margin} мм · между деталями ${spacing(p).gap} мм. Координаты задают перенос начала детали после поворота по часовой стрелке.`,
     `Ширина реза ${p.kerf} мм уже учтена. Сначала ENGRAVE, затем CUT. Для каждого листа используйте один формат.`,
     '',
   ]
@@ -42,8 +44,8 @@ export function exportPack(p, sheets) {
       '',
       name,
       ...sheet.map(
-        ({ q, x, y }) =>
-          `${q.name} · ${q.id} · X ${x} Y ${y} мм${q.warnings.length ? ' · ' + q.warnings.join(', ') : ''}`,
+        ({ q, x, y, rotation }) =>
+          `${q.name} · ${q.id} · ${rotation || 0}° · X ${x} Y ${y} мм${q.warnings.length ? ' · ' + q.warnings.join(', ') : ''}`,
       ),
     )
   })
