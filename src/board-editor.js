@@ -1,3 +1,4 @@
+import { groundThickness } from './board.js'
 import { boardDimensions } from './board.js'
 import { show, studio, button, find, split } from './studio.js'
 import {
@@ -120,6 +121,8 @@ export function dungeonEditor(current, open, sample) {
  <small class="helpMap"></small>
  <div class="row">Фанера ${button('ply-3', '3 мм')}${button('ply-4', '4 мм')}</div>
  ${inputs.slice(0, 2).map(input).join('')}
+ <label><input type="checkbox" class="lightBoard"> Облегчённая сборка</label>
+ <small class="lightInfo"></small>
  <label><input type="checkbox" class="universal"> Пазы на всех сторонах</label>
  <label><input type="checkbox" class="magnets"> Магнитные стыки</label>
  <div class="magnetConfig">${inputs.slice(2, 5).map(input).join('')}<small class="stockMap"></small></div>
@@ -180,7 +183,7 @@ export function dungeonEditor(current, open, sample) {
   }
   function paint3d() {
     const s = p.board.cell * 2,
-      y = level * stride(p) + 3 * p.t
+      y = level * stride(p) + groundThickness(p)
     const mid = whole ? ((Math.max(0, ...p.board.tiles.map((c) => c.l)) + 0.5) * stride(p)) / 2 : y
     const center = [focus[0] * s, mid, focus[1] * s],
       r = (6 * s) / zoom
@@ -251,6 +254,12 @@ export function dungeonEditor(current, open, sample) {
     op('redo').disabled = !redo.length
     for (const [key, , , , , def] of inputs) find('.m-' + key).value = b[key] ?? def
     for (const key of ['universal', 'magnets']) find('.' + key).checked = b[key]
+    find('.lightBoard').checked = !!p.light
+    find('.lightInfo').textContent = p.light
+      ? b.magnets
+        ? 'Пол и четыре магнитные рейки на штифтах. Под верхними площадками есть опорный лист.'
+        : 'Однослойный пол. Опорный лист добавляется только на верхнем этаже.'
+      : 'Три сплошных слоя на каждой плитке.'
     find('.magnetConfig').hidden = !b.magnets
     find('.stockMap').textContent =
       `${countMagnets(b)} шт. · блок ${b.block} × ${p.t >= 3 ? 3 : 2} × ${b.depth} мм. Полюса на гранях ${b.block} × ${p.t >= 3 ? 3 : 2}. Вставляйте наружу указанным полюсом. Высоту гнезда задаёт фанера.`
@@ -326,6 +335,10 @@ export function dungeonEditor(current, open, sample) {
           Math.min(max, step === 1 ? Math.round(+e.target.value) : +e.target.value),
         )
       })
+  find('.lightBoard').onchange = (e) =>
+    edit(() => {
+      p.light = e.target.checked
+    })
   for (const key of ['universal', 'magnets'])
     find('.' + key).onchange = (e) => edit(() => (p.board[key] = e.target.checked))
   function act(id) {
@@ -361,6 +374,8 @@ export function dungeonEditor(current, open, sample) {
         const b = p.board
         p = {
           ...fresh('starter'),
+          light: !!p.light,
+          pinD: p.pinD,
           t: p.t,
           board: { ...makeBoard(), ...b, tiles: [] },
           name: 'Моё подземелье',

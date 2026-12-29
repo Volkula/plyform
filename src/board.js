@@ -31,7 +31,8 @@ export const makeBoard = () => ({
 export const tileAt = (b, x, z, l) => b.tiles.find((c) => c.x === x && c.z === z && c.l === l)
 export const adjacent = (b, c, d, dl = 0) => tileAt(b, c.x + dirs[d][0], c.z + dirs[d][1], c.l + dl)
 export const inGrid = (x, z, l) => x >= 0 && x < size && z >= 0 && z < size && l >= 0 && l < levels
-export const stride = (p) => p.board.rise + 3 * p.t
+export const stride = (p) => p.board.rise + (p.light && !p.board.magnets ? 2 : 3) * p.t
+export const groundThickness = (p) => p.t * (p.light ? (p.board.magnets ? 2 : 1) : 3)
 export const countMagnets = (b) => (b.magnets ? 8 * b.tiles.length : 0)
 export function putTile(b, x, z, l = 0, kind = 'stone', rot = 0) {
   if (!inGrid(x, z, l)) throw Error('Выход за границу поля')

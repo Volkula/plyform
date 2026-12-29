@@ -1,6 +1,26 @@
 export function lightSteps(p, kind) {
   if (!p.light) return
-  const pins = (n, l) => n + ' шт. Ø ' + (p.pinD ?? 3) + ' × ' + Math.round(l * 100) / 100 + ' мм'
+  const pins = (n, l) =>
+    n +
+    ' шт. Ø ' +
+    (p.pinD ?? (kind === 'dungeon' ? 2.5 : 3)) +
+    ' × ' +
+    Math.round(l * 100) / 100 +
+    ' мм'
+  if (kind === 'dungeon') {
+    const elevated = p.board.tiles.filter((c) => c.l > 0).length,
+      plain = p.board.tiles.length - elevated
+    const list = []
+    if (p.board.magnets && plain) list.push(pins(8 * plain, 2 * p.t))
+    if (elevated) list.push(p.board.magnets ? pins(8 * elevated, 3 * p.t) : pins(4 * elevated, 2 * p.t))
+    return [
+      (p.board.magnets ? 'Закрепите магниты в рейках по N/S. ' : '') +
+        (list.length
+          ? 'Совместите отверстия слоёв. Штифты заподлицо, ' + list.join(' и ') + '.'
+          : 'Плитки пола однослойные.'),
+      'Собирайте снизу вверх. Стены и косоуры вставьте в пол. Посадите ступени на парные шипы. Пазы снизу верхней площадки наденьте на опоры.',
+    ]
+  }
   if (kind === 'vault')
     return [
       'Вставьте широкие концы стоек шипами в дно. Опустите кассету до первых уступов. Подберите плотную посадку на пробном пазе.',

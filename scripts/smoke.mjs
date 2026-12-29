@@ -398,6 +398,7 @@ op('ply-4')
 $('.m-tongue').value = '5'
 $('.m-tongue').dispatchEvent(new window.Event('change', { bubbles: true }))
 op('apply')
+assert.equal(state().light, true)
 assert.equal(state().board.tongue, 5)
 assert.equal(state().board.tiles.length, 4)
 assert.equal(state().board.tiles[0].sides[2], 'd')

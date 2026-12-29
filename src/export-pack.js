@@ -23,7 +23,7 @@ export function exportPack(p, sheets) {
     )
     if (b.magnets)
       notes.push(
-        `На все грани ${countMagnets(b)} магнитов ${b.block} × ${p.t >= 3 ? 3 : 2} × ${b.depth} мм. Метка N или S обозначает полюс, обращённый наружу. Проверьте пробную пару перед склейкой.`,
+        `На все грани ${countMagnets(b)} магнитов ${b.block} × ${p.t >= 3 ? 3 : 2} × ${b.depth} мм. Метка N или S обозначает полюс, обращённый наружу. Проверьте пробную пару перед фиксацией.`,
       )
     notes.push('Стороны в порядке север, восток, юг, запад.')
     for (const c of b.tiles.slice().sort((a, b) => a.l - b.l || a.z - b.z || a.x - b.x)) {

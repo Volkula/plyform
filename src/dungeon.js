@@ -1,3 +1,5 @@
+import { tileRails } from './rails.js'
+import { groundThickness } from './board.js'
 import { keyOf, location, segments, supportSides, tileAt, stride, surfaces, borders } from './board.js'
 import { lettering } from './lettering.js'
 
@@ -127,7 +129,7 @@ export function dungeonParts(p, panel) {
   for (const c of b.tiles) {
     const X = c.x * s,
       Z = c.z * s,
-      Y = c.l * L,
+      Y = c.l * L + groundThickness(p) - 3 * t,
       id = keyOf(c),
       name = location(c)
     const add = (key, title, axis, pos, width, height, opts = {}) => {
@@ -143,7 +145,7 @@ export function dungeonParts(p, panel) {
       )
     }
     const pockets = [],
-      polarity = [],
+      polarity = [[], [], [], []],
       upper = [],
       bottom = []
     const below = tileAt(b, c.x, c.z, c.l - 1)
@@ -169,7 +171,7 @@ export function dungeonParts(p, panel) {
           pockets.push(horizontal ? rect(at, pos, width, a + 1) : rect(pos, at, a + 1, width))
           const r = near ? a + 3 : s - a - 3
           const north = (i === 0) === d < 2
-          polarity.push(
+          polarity[d].push(
             ...lettering(north ? 'N' : 'S', horizontal ? at : r, horizontal ? r : at, poleSize),
           )
         }
@@ -286,6 +288,17 @@ export function dungeonParts(p, panel) {
         rise = L / n,
         run = s / n,
         width = Math.min(flight, s - 2 * end - 1)
+      const tab = Math.min(5, run - 4.6)
+      if (
+        p.light &&
+        (tab < 2.5 ||
+          rise < t + 2.05 ||
+          overhang < 2.1 + fit / 2 ||
+          width - 2 * (overhang + t) < 2.1 + fit)
+      )
+        throw Error(
+          'Для шипов ступеней уменьшите число ступеней, увеличьте ширину марша или задайте свес от 2,5 мм.',
+        )
       // The upper surface of the last tread meets the next floor exactly.
       for (const [i, across] of [
         s / 2 - width / 2 + overhang + t / 2,
@@ -300,8 +313,15 @@ export function dungeonParts(p, panel) {
           side.push([a - half, t], [a - half, 0], [a + half, 0], [a + half, t])
         }
         side.push([s, t])
-        for (let j = n; j > 0; j--) side.push([run * j, rise * j], [run * (j - 1), rise * j])
-        add('stringer' + i, 'Косоур ' + (i + 1), alongX ? 2 : 0, loc, s, L, {
+        for (let j = n; j > 0; j--) {
+          const m = run * (j - 0.5),
+            h = rise * j
+          side.push([run * j, h])
+          if (p.light)
+            side.push([m + tab / 2, h], [m + tab / 2, h + t], [m - tab / 2, h + t], [m - tab / 2, h])
+          side.push([run * (j - 1), h])
+        }
+        add('stringer' + i, 'Косоур ' + (i + 1), alongX ? 2 : 0, loc, s, L + (p.light ? t : 0), {
           outline: [side.map(([x, y]) => [forward ? x : s - x, y])],
         })
       }
@@ -315,15 +335,25 @@ export function dungeonParts(p, panel) {
           [X + (alongX ? a : v), Y + 2 * t + (i + 1) * rise, Z + (alongX ? v : a)],
           alongX ? run : width,
           alongX ? width : run,
+          p.light
+            ? {
+                cuts: [overhang + t / 2, width - overhang - t / 2].map((k) =>
+                  alongX ? rect(run / 2, k, tab + fit, t + fit) : rect(k, run / 2, t + fit, tab + fit),
+                ),
+              }
+            : {},
         )
       }
     }
-    add('base', 'Низ', 1, [X, Y, Z], s, s, { cuts: bottom })
-    add('core', b.magnets ? 'Магнитная рамка' : 'Сердечник', 1, [X, Y + t, Z], s, s, {
-      cuts: pockets,
-      engrave: polarity,
-      magnetFrame: true,
-    })
+    if (p.light) tileRails(p, add, X, Y, Z, s, upper, bottom, pockets, polarity, !!c.l)
+    else {
+      add('base', 'Низ', 1, [X, Y, Z], s, s, { cuts: bottom })
+      add('core', b.magnets ? 'Магнитная рамка' : 'Сердечник', 1, [X, Y + t, Z], s, s, {
+        cuts: pockets,
+        engrave: polarity.flat(),
+        magnetFrame: true,
+      })
+    }
     add('floor', surfaces[c.kind], 1, [X, Y + 2 * t, Z], s, s, {
       cuts: upper,
       engrave: c.kind === 'stairs' ? [] : ground(c.kind, s, b),

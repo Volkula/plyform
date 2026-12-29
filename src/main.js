@@ -456,12 +456,12 @@ function precisionSettings(kind) {
   )
 }
 function lightControls(kind) {
-  if (!['vault', 'tower', 'socket', 'fold'].includes(kind)) return ''
+  if (!['vault', 'tower', 'socket', 'fold', 'dungeon'].includes(kind)) return ''
   return (
     toggle('Облегчённая сборка', 'light', !!p.light) +
     (p.light
-      ? (kind === 'tower' || (kind === 'fold' && !(p.single ?? p.kit === 'folio'))
-          ? field('Отверстие Ø', 'pinD', p.pinD ?? 3, 1.5, 3.5, 0.05)
+      ? (kind === 'tower' || kind === 'dungeon' || (kind === 'fold' && !(p.single ?? p.kit === 'folio'))
+          ? field('Отверстие Ø', 'pinD', p.pinD ?? (kind === 'dungeon' ? 2.5 : 3), 1.5, 3.5, 0.05)
           : '') +
         '<small>' +
         esc(lightSteps(p, kind).join(' ')) +
@@ -515,7 +515,8 @@ function properties() {
         'Модульное поле',
         (q ? head(esc(q.name), btn('root', Box, 'К полю', 'bordered')) : '') +
           btn('dungeon', Grid2X2, 'Редактировать поле', 'primary full') +
-          `<small>Модуль ${2 * b.cell} × ${2 * b.cell} мм · ${b.tiles.length} шт.<br>Уровней · ${1 + Math.max(...b.tiles.map((c) => c.l))} · стыков · ${connections(b)}<br>${b.magnets ? 'Магниты · ' + countMagnets(b) + ' шт. для всех граней, блок ' + b.block + ' × ' + (p.t >= 3 ? 3 : 2) + ' × ' + b.depth + ' мм. Наружный полюс указан на среднем слое.' : 'Без магнитов'}</small>` +
+          lightControls('dungeon') +
+          `<small>Модуль ${2 * b.cell} × ${2 * b.cell} мм · ${b.tiles.length} шт.<br>Уровней · ${1 + Math.max(...b.tiles.map((c) => c.l))} · стыков · ${connections(b)}<br>${b.magnets ? 'Магниты · ' + countMagnets(b) + ' шт. для всех граней, блок ' + b.block + ' × ' + (p.t >= 3 ? 3 : 2) + ' × ' + b.depth + ' мм. Метки N и S показывают наружный полюс.' : 'Без магнитов'}</small>` +
           (gates.length
             ? btn(
                 'doors',

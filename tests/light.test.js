@@ -1,3 +1,5 @@
+import { makeBoard, putTile, stride } from '../src/board.js'
+import { preset, basis } from '../src/model.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { area, compute } from '../src/model.js'
@@ -34,3 +36,55 @@ for (const t of [3, 4]) {
     }
   })
 }
+for (const t of [3, 4])
+  for (const magnets of [true, false]) {
+    test('light stairs and flush pins · ' + t + ' mm · magnets ' + magnets, () => {
+      for (let d = 0; d < 4; d++) {
+        const b = makeBoard()
+        b.magnets = magnets
+        const tile = putTile(b, 4, 5, 0, 'stairs', d)
+        const p = { ...preset('dungeon'), light: true, board: b, t }
+        const q = compute(p)
+        const floors = q.filter((a) => a.id.endsWith('floor'))
+        assert.equal(q.filter((a) => a.magnetFrame).length, magnets ? floors.length * 4 : 0)
+        assert.equal(q.filter((a) => a.id.endsWith('base')).length, 1)
+        assert.equal(floors[0].pos[1], magnets ? t : 0)
+        assert.ok(material(q) < material(compute({ ...p, light: false })))
+        for (const floor of floors) {
+          const pins = floor.cuts.filter((c) => c.kind === 'circle')
+          assert.equal(pins.length, magnets ? 8 : floor.level ? 4 : 0)
+          for (const c of pins) {
+            const through = q.filter(
+              (a) =>
+                a.module === floor.module &&
+                a.cuts.some(
+                  (h) =>
+                    h.kind === 'circle' &&
+                    Math.abs(h.x + a.pos[0] - floor.pos[0] - c.x) < 0.001 &&
+                    Math.abs(h.y + a.pos[2] - floor.pos[2] - c.y) < 0.001,
+                ),
+            )
+            assert.equal(through.length, (magnets ? 2 : 1) + floor.level)
+          }
+        }
+        const steps = q.filter((a) => a.id.includes('step'))
+        assert.equal(steps.at(-1).pos[1], stride(p) + (magnets ? t : 0))
+        for (const step of steps) {
+          assert.equal(step.cuts.length, 2)
+          const sides = q.filter((a) => a.id.includes('stringer'))
+          for (const [i, side] of sides.entries()) {
+            const [u, v, n] = basis[side.axis]
+            const c = step.cuts[i],
+              pt = [c.x + step.pos[0], step.pos[1] + t, c.y + step.pos[2]]
+            assert.ok(Math.abs(pt[n] - side.pos[n] - t / 2) < 0.001)
+            const tops = side.outline[0].filter(([a, b]) => Math.abs(side.pos[v] + b - pt[v]) < 0.001)
+            assert.equal(tops.length, 2)
+            assert.ok(Math.abs((tops[0][0] + tops[1][0]) / 2 + side.pos[u] - pt[u]) < 0.001)
+            assert.ok(
+              Math.abs(Math.abs(tops[0][0] - tops[1][0]) + p.fit - (u === 0 ? c.w : c.h)) < 0.001,
+            )
+          }
+        }
+      }
+    })
+  }

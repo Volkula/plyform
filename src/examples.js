@@ -119,6 +119,7 @@ export function example(id, t = 3) {
   const k = catalogue.find((k) => k.id === id)
   if (!k) throw Error('Нет такого примера')
   const p = { ...preset(k.type), ...structuredClone(k.params), name: k.name, t }
+  if (k.type === 'dungeon') p.light = true
   if (k.type === 'kit') {
     const { caption, count, unit } = recipe(id)
     if (recipe(id).kind === 'fold')
