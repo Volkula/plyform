@@ -2,7 +2,7 @@ import { nest } from './nesting.js'
 import { detailed } from './detail.js'
 import { configureMotion } from './motion.js'
 import { dungeonParts } from './dungeon.js'
-import { mountAxles, mountMagnets } from './axles.js'
+import { mountAxles, mountMagnets, mountDowels } from './axles.js'
 import C from 'clipper-lib'
 import { kitParts } from './kits.js'
 import { inkOf } from './glyphs.js'
@@ -408,7 +408,7 @@ function finish(q, p) {
   const base = q.outline || [rounded(0, 0, q.w, q.h, q.r)]
   const body = boolean(base, q.notches)
   const holes = q.cuts.map(cutPath)
-  const mountingHole = (c) => c.axle !== undefined || c.magnet !== undefined
+  const mountingHole = (c) => c.axle !== undefined || c.magnet !== undefined || c.dowel !== undefined
   if (q.cuts.some(mountingHole)) {
     const material = body.filter((path) => area(path) > 0)
     const discs = [
@@ -424,7 +424,9 @@ function finish(q, p) {
         (discs.length && boolean(rim, discs, C.ClipType.ctIntersection).length)
       )
         throw Error(
-          (c.magnet === undefined ? 'Ось' : 'Магнит') + ' вне материала или на вырезе · ' + q.name,
+          (c.dowel !== undefined ? 'Штифт' : c.magnet === undefined ? 'Ось' : 'Магнит') +
+            ' вне материала или на вырезе · ' +
+            q.name,
         )
       discs.push(hole)
     })
@@ -494,6 +496,7 @@ export function compute(p) {
   mountAxles(parts, p, basis)
   mountMagnets(parts, p, basis)
   configureMotion(parts, p)
+  mountDowels(parts, p, basis)
   const loose = parts.filter((q) => !q.managed)
   loose.forEach((a, i) => loose.slice(i + 1).forEach((b) => joint(a, b, p)))
   for (const q of parts) finish(q, p)

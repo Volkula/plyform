@@ -651,19 +651,21 @@ function properties() {
             : '') +
           (interaction === 'path' ? btn('finish', Check, 'Замкнуть', 'bordered') : '') +
           (c
-            ? c.auto
-              ? q.kitPart || q.fine
-                ? btn('fine', Settings2, 'Размеры и вырезы', 'bordered')
-                : p.type === 'hinge'
-                  ? field('Отверстие Ø', 'bore', p.bore, 1, 12)
-                  : toggle('Ручки', 'handle', p.handle)
-              : (c.kind === 'path'
-                  ? '<small>Перетаскивайте многоугольник мышью.</small>'
-                  : field('Центр X', 'c.x', c.x, -5000, 5000) +
-                    field('Центр Y', 'c.y', c.y, -5000, 5000) +
-                    field(c.kind === 'circle' ? 'Диаметр' : 'Ширина', 'c.w', c.w, 0.5, 5000) +
-                    (c.kind === 'circle' ? '' : field('Высота', 'c.h', c.h, 0.5, 5000))) +
-                btn('deleteCut', Trash2, 'Удалить вырез', 'bordered warn')
+            ? c.dowel !== undefined
+              ? btn('dowel:' + c.dowel, Axis3d, 'Настроить штифт', 'bordered')
+              : c.auto
+                ? q.kitPart || q.fine
+                  ? btn('fine', Settings2, 'Размеры и вырезы', 'bordered')
+                  : p.type === 'hinge'
+                    ? field('Отверстие Ø', 'bore', p.bore, 1, 12)
+                    : toggle('Ручки', 'handle', p.handle)
+                : (c.kind === 'path'
+                    ? '<small>Перетаскивайте многоугольник мышью.</small>'
+                    : field('Центр X', 'c.x', c.x, -5000, 5000) +
+                      field('Центр Y', 'c.y', c.y, -5000, 5000) +
+                      field(c.kind === 'circle' ? 'Диаметр' : 'Ширина', 'c.w', c.w, 0.5, 5000) +
+                      (c.kind === 'circle' ? '' : field('Высота', 'c.h', c.h, 0.5, 5000))) +
+                  btn('deleteCut', Trash2, 'Удалить вырез', 'bordered warn')
             : '') +
           q.cuts
             .map((v, i) =>
@@ -709,6 +711,13 @@ function properties() {
     html += block('', btn('root', Settings2, 'Параметры сборки', 'bordered full'))
   }
   if (mode === 'model' && canPivot(q) && !q.journal) {
+    const pins = (p.dowels || [])
+      .map((m, i) =>
+        m.part === q.id || m.base === q.id
+          ? btn('dowel:' + i, Axis3d, 'Штифт ' + (i + 1) + ' · Ø ' + m.diameter + ' мм', 'bordered full')
+          : '',
+      )
+      .join('')
     const pairs = (p.magnetPairs || [])
       .map((m, i) =>
         m.part === q.id || m.base === q.id
@@ -723,8 +732,13 @@ function properties() {
       .join('')
     html =
       block(
-        'Магнитные соединения',
-        btn('socket:-1', Magnet, 'Добавить магнит', 'bordered full') + pairs,
+        'Соединения',
+        (q.swing
+          ? '<small>Перед установкой штифта снимите ось открытия.</small>'
+          : btn('dowel:-1', Axis3d, 'Добавить штифт', 'bordered full')) +
+          pins +
+          btn('socket:-1', Magnet, 'Добавить магнит', 'bordered full') +
+          pairs,
       ) + html
   }
   if (mode === 'model' && canPivot(q) && !p.axles?.some((a) => a.base === q.id))
@@ -1066,6 +1080,7 @@ function setCuts(cuts) {
 }
 function deleteCut() {
   if (!currentCut()) return
+  if (currentCut().dowel !== undefined) return action('dowel:' + currentCut().dowel)
   if (currentCut().magnet !== undefined) return notify('Магнит настраивается в параметрах детали')
   if (currentCut().axle !== undefined) return notify('Снимите ось в параметрах вращения')
   if (currentCut().auto && (selected().fine || selected().kitPart)) return action('fine')
@@ -1265,6 +1280,22 @@ function action(code) {
         }
         override(arg).hidden = false
       })
+      break
+    }
+    case 'dowel': {
+      const i = Number(arg),
+        owner = i < 0 ? q : parts.find((o) => o.id === p.dowels[i].part)
+      pivotEditor(
+        p,
+        owner,
+        parts,
+        (pins) =>
+          change(() => {
+            p.dowels = pins
+          }),
+        i,
+        true,
+      )
       break
     }
     case 'socket': {
@@ -1641,6 +1672,7 @@ function action(code) {
     case 'remove':
       if (q.counter) return notify('Диски и панели задаются в генераторе счётчика')
       change(() => {
+        if (p.dowels) p.dowels = p.dowels.filter((m) => m.part !== active && m.base !== active)
         if (p.magnetPairs)
           p.magnetPairs = p.magnetPairs.filter((m) => m.part !== active && m.base !== active)
         if (p.axles) p.axles = p.axles.filter((a) => a.part !== active && a.base !== active)
@@ -2157,6 +2189,13 @@ new ResizeObserver(() => draw()).observe($('#workspace'))
 update()
 // These entry points stage a draft. Opening a link must never overwrite the saved assembly.
 const launch = new URLSearchParams(window.location.search).get('tool')
+if (launch === 'honey') {
+  const make = (t) => ({ ...example('honey', t), sheetW: 297, sheetH: 210 })
+  preview(make(p.t === 4 ? 4 : 3), openProject, {
+    make,
+    tip: 'Футляр на шипах с одной кассетой. Выберите «Раскрой», чтобы увидеть все детали на A4. Крышка снимается, боковины открыты.',
+  })
+}
 if (launch === 'opening') {
   function make(t) {
     const sample = {

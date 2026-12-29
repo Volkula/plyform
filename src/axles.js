@@ -66,6 +66,60 @@ export function mountMagnets(parts, p, basis) {
     }
   }
 }
+// Guide holes for a fixed pin. Recompute the projection through intermediate
+// parallel panels every time either endpoint or the thickness changes.
+export function mountDowels(parts, p, basis) {
+  for (const [index, d] of (p.dowels || []).entries()) {
+    const a = parts.find((q) => q.id === d.part),
+      b = d.base ? parts.find((q) => q.id === d.base) : a
+    if (
+      !canPivot(a) ||
+      !canPivot(b) ||
+      a.axis !== b.axis ||
+      (d.base && Math.abs(a.pos[a.axis] - b.pos[a.axis]) < p.t - 0.001)
+    )
+      throw Error('Для штифта нужны параллельные панели в разных слоях')
+    const [u, v, n] = basis[a.axis],
+      loc = a.pos.slice(),
+      w = d.diameter + d.gap
+    loc[u] += d.x
+    loc[v] += d.y
+    loc[n] = Math.min(a.pos[n], b.pos[n])
+    const end = Math.max(a.pos[n], b.pos[n]) + p.t
+    for (const q of parts) {
+      if (
+        q !== a &&
+        q !== b &&
+        (q.pos[n] >= end - 0.001 ||
+          q.end[n] <= loc[n] + 0.001 ||
+          [u, v].some((k) => q.pos[k] > loc[k] + w / 2 || q.end[k] < loc[k] - w / 2))
+      )
+        continue
+      if (
+        !canPivot(q) ||
+        q.axis !== n ||
+        q.journal ||
+        q.swing ||
+        q.pos[n] < loc[n] - 0.001 ||
+        q.end[n] > end + 0.001
+      )
+        throw Error('Штифт пересекает неподходящую деталь · ' + q.name)
+      q.cuts = [
+        ...q.cuts,
+        {
+          kind: 'circle',
+          x: loc[u] - q.pos[u],
+          y: loc[v] - q.pos[v],
+          w,
+          h: w,
+          auto: true,
+          dowel: index,
+        },
+      ]
+    }
+    ;(a.pins ??= []).push({ index, loc, diameter: d.diameter, length: end - loc[n] })
+  }
+}
 export function rods(parts, p, basis) {
   const rods = []
   function add(q, point, d, length) {
@@ -96,6 +150,7 @@ export function rods(parts, p, basis) {
   }
   for (const q of parts) {
     if (q.hidden) continue
+    for (const pin of q.pins || []) add(q, pin.loc, pin.diameter, pin.length)
     if (q.swing?.pin) {
       const { alongY, axis, z } = hingeLine(q, p.t),
         [u, v, n] = basis[q.axis],

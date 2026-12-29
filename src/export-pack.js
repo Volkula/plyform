@@ -37,6 +37,22 @@ export function exportPack(p, sheets) {
       )
     }
   }
+  const lengths = new Map(
+    sheets.flat().flatMap(({ q }) => (q.pins || []).map((v) => [v.index, v.length])),
+  )
+  for (const [i, d] of (p.dowels || []).entries())
+    notes.push(
+      'Штифт ' +
+        (i + 1) +
+        ' · Ø ' +
+        d.diameter +
+        ' × ' +
+        Math.round(lengths.get(i) * 1000) / 1000 +
+        ' мм · ' +
+        d.part +
+        ' ' +
+        d.base,
+    )
   for (const m of p.magnetPairs || [])
     notes.push(`Магнит Ø ${m.diameter} мм · ${m.base ? 2 : 1} шт. · ${m.part} ${m.base}`)
   sheets.forEach((sheet, i) => {

@@ -1,3 +1,6 @@
+import { parseProject } from '../src/project.js'
+import { rods } from '../src/axles.js'
+import { panel } from '../src/model.js'
 import { makeBoard, putTile, stride } from '../src/board.js'
 import { preset, basis } from '../src/model.js'
 import test from 'node:test'
@@ -88,3 +91,28 @@ for (const t of [3, 4])
       }
     })
   }
+for (const axis of [0, 1, 2])
+  test('through dowel follows three offset panel layers · ' + axis, () => {
+    const p = preset('blank'),
+      [u, v, n] = basis[axis]
+    p.extra = [0, 1, 2].map((i) => {
+      const pos = [0, 0, 0]
+      pos[u] = i * 2
+      pos[v] = i
+      pos[n] = i * p.t
+      return panel('board' + i, 'Панель ' + i, axis, pos, 64, 52)
+    })
+    p.dowels = [{ part: 'board2', base: 'board0', x: 18, y: 19, diameter: 3, gap: -0.05 }]
+    const parts = compute(parseProject(JSON.stringify(p)))
+    for (const a of parts) {
+      assert.equal(a.cuts[0].w, 2.95)
+      assert.equal(a.cuts[0].x + a.pos[u], 22)
+      assert.equal(a.cuts[0].y + a.pos[v], 21)
+    }
+    assert.equal(rods(parts, p, basis)[0].length, 3 * p.t)
+    p.extra[1].cuts = [{ kind: 'rect', x: 20, y: 20, w: 10, h: 10 }]
+    assert.throws(() => compute(p), /Штифт/)
+    p.extra[1].cuts = []
+    p.dowels[0].x = 63
+    assert.throws(() => compute(p), /Штифт/)
+  })
