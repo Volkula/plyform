@@ -21,7 +21,11 @@ for (const t of [3, 4])
         assert.ok(mesh(q, t).length > 0, name)
         if (q.id.startsWith('foot') || q.id === 'rail') assert.equal(q.cuts[0].h, t + p.fit)
       }
-      if (k.kind === 'vault') assert.equal(parts.length, Math.ceil(p.depth / t) + 2)
+      if (k.kind === 'vault') {
+        assert.equal(parts.filter((q) => q.id.startsWith('layer')).length, 1)
+        assert.ok(parts.filter((q) => q.id.startsWith('post')).length >= 3)
+        assert.equal(compute({ ...p, light: false }).length, Math.ceil(p.depth / t) + 2)
+      }
       const sheets = layout(parts, p.sheetW, p.sheetH)
       assert.equal(sheets.flat().length, parts.length)
       for (const s of sheets) {

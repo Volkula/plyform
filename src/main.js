@@ -1,3 +1,4 @@
+import { lightSteps } from './assembly-notes.js'
 import { formats, spacing, compareSheets } from './nesting.js'
 import { tuning } from './tuning.js'
 import { detailEditor } from './detail-editor.js'
@@ -454,6 +455,20 @@ function precisionSettings(kind) {
       btn('resetTune', RotateCcw, 'Сбросить настройку', 'bordered full'),
   )
 }
+function lightControls(kind) {
+  if (!['vault', 'tower', 'socket', 'fold'].includes(kind)) return ''
+  return (
+    toggle('Облегчённая сборка', 'light', !!p.light) +
+    (p.light
+      ? (kind === 'tower' || (kind === 'fold' && !(p.single ?? p.kit === 'folio'))
+          ? field('Отверстие Ø', 'pinD', p.pinD ?? 3, 1.5, 3.5, 0.05)
+          : '') +
+        '<small>' +
+        esc(lightSteps(p, kind).join(' ')) +
+        '</small>'
+      : '')
+  )
+}
 function layoutControls() {
   const { turn, gap, margin } = spacing(p)
   const net = parts.reduce((a, q) => a + q.paths.reduce((sum, path) => sum + area(path), 0), 0)
@@ -531,14 +546,19 @@ function properties() {
       block(
         k.name,
         btn('assembly', BookOpen, 'Схема сборки · PDF', 'full bordered') +
+          lightControls(k.kind) +
           field(title, 'unit', p.unit, min, max) +
           (k.kind === 'vault'
-            ? field('Глубина', 'depth', p.depth, 3, 50, 1) +
-              '<small>Рамок · ' +
-              Math.ceil(p.depth / p.t) +
-              '　Глубина · ' +
-              round(Math.ceil(p.depth / p.t) * p.t) +
-              ' мм</small>'
+            ? field('Глубина', 'depth', p.depth, p.light ? Math.ceil(p.t + 4) : 3, 50, 1) +
+              (p.light
+                ? '<small>Одна кассета · стоек ' +
+                  parts.filter((q) => q.id.startsWith('post')).length +
+                  '</small>'
+                : '<small>Рамок · ' +
+                  Math.ceil(p.depth / p.t) +
+                  '　Глубина · ' +
+                  round(Math.ceil(p.depth / p.t) * p.t) +
+                  ' мм</small>')
             : '') +
           (k.kind === 'fold'
             ? toggle('Цельный лист', 'single', p.single ?? p.kit === 'folio') +
@@ -1750,6 +1770,8 @@ document.addEventListener('change', (e) => {
     q = selected()
   change(() => {
     if (key.startsWith('sheet')) sheet = 0
+    if (key === 'light' && value && p.type === 'kit' && recipe(p.kit).kind === 'vault')
+      p.depth = Math.max(p.depth, Math.ceil(p.t + 4))
     if (scope === 'tune') {
       if (input.value.trim() === '') {
         if (p.tune) delete p.tune[k]

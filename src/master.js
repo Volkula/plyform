@@ -47,16 +47,22 @@ export function tower(p, add, round, team, emblem) {
     add('plinth' + n, 'Ярус основания ' + (n + 1), 1, [-r, y, -r], r * 2, r * 2, {
       outline: [outline],
       engrave,
-      cuts: n ? [hole(r, r, 26 + fit, t * 3 + fit)] : [],
+      cuts: n || p.light ? [hole(r, r, 26 + fit, t * 3 + fit)] : [],
     })
   }
   ring(0, rad, 0)
-  ring(1, 32, t)
-  ring(2, 24, 2 * t)
+  if (!p.light) {
+    ring(1, 32, t)
+    ring(2, 24, 2 * t)
+  }
+  const floor = p.light ? 0 : t,
+    tenon = p.light ? t : 2 * t
+  const pins = () =>
+    p.light ? [17, H - 27].map((y) => hole(18, y, p.pinD ?? 3, p.pinD ?? 3, 'circle')) : []
   const half = [
     [13, 0],
-    [13, 2 * t],
-    [18, 2 * t],
+    [13, tenon],
+    [18, tenon],
     [18, 23],
     [16, 30],
   ]
@@ -78,11 +84,11 @@ export function tower(p, add, round, team, emblem) {
         .reverse()
         .map(([x, y]) => [-x, y]),
     ].map(([x, y]) => [x + 18, y])
-  add('heartwood', 'Гребёнка', 2, [-18, t, -t / 2], 36, H, { outline: [both(half)] })
+  add('heartwood', 'Гребёнка', 2, [-18, floor, -t / 2], 36, H, { outline: [both(half)], cuts: pins() })
   const edge = [
     [13, 0],
-    [13, 2 * t],
-    [18, 2 * t],
+    [13, tenon],
+    [18, tenon],
     [18, 21],
     [14, 29],
   ]
@@ -106,7 +112,8 @@ export function tower(p, add, round, team, emblem) {
   edge.push([14, H - 14], [8, H - 12], [4, H - 5])
   const skin = both(edge)
   for (let j = 0; j < 2; j++)
-    add('cheek' + j, 'Накладка стойки ' + (j + 1), 2, [-18, t, j ? t / 2 : -1.5 * t], 36, H, {
+    add('cheek' + j, 'Накладка стойки ' + (j + 1), 2, [-18, floor, j ? t / 2 : -1.5 * t], 36, H, {
+      cuts: pins(),
       outline: [skin],
       engrave: j
         ? [
@@ -119,7 +126,7 @@ export function tower(p, add, round, team, emblem) {
   for (let i = 0; i < count; i++) {
     const m = members[i],
       height = slotHeight - tagFit,
-      y = t + H - 27 - i * pitch - height / 2
+      y = floor + H - 27 - i * pitch - height / 2
     for (const side of [-1, 1]) {
       const w = side < 0 ? u : rankWidth
       const points =
@@ -301,6 +308,8 @@ export function foldingScreen(p, add, round, team, emblem) {
     }
     return cuts
   }
+  const links = (x) =>
+    p.light ? [10, H / 2, H - 10].map((y) => hole(x, y, p.pinD ?? 3, p.pinD ?? 3, 'circle')) : []
   const marks = [],
     members = team(p)
   for (let i = 0; i < n; i++) {
@@ -338,6 +347,42 @@ export function foldingScreen(p, add, round, team, emblem) {
         ]
         art.push(...lettering(String(index + 1), offset + a, 12, 4, w - 3))
         const shim = Math.max(0.25, fit)
+        if (p.light) {
+          if (w < t + fit + 4)
+            throw Error('Слишком узкое место для крючка. Увеличьте створку или уменьшите число флажков.')
+          put('piece' + m.id, 'Герб · ' + m.name, loc, H + 11 - h, t + shim / 2, w, h, {
+            outline: [shape],
+            engrave: [...draw, ...lettering(String(index + 1), w / 2, 34, 3, w - 5)],
+            cuts: [hole(w / 2, h - 5.5, t + fit, 5 + fit)],
+          })
+          const reach = 2 * t + shim
+          add(
+            'hook' + m.id,
+            'Крючок · ' + m.name,
+            0,
+            [x + a - t / 2, H - 13, -t - shim / 2],
+            reach + t,
+            24,
+            {
+              fold,
+              outline: [
+                [
+                  [0, 0],
+                  [t, 0],
+                  [t, 13],
+                  [reach, 13],
+                  [reach, 16],
+                  [reach + t, 16],
+                  [reach + t, 21],
+                  [reach, 21],
+                  [reach, 24],
+                  [0, 24],
+                ],
+              ],
+            },
+          )
+          continue
+        }
         put('piece' + m.id, 'Герб · ' + m.name, loc, H + 7 - h, t + shim / 2, w, h, {
           outline: [shape],
           engrave: draw,
@@ -349,7 +394,11 @@ export function foldingScreen(p, add, round, team, emblem) {
         put('cap' + m.id, 'Проставка · ' + m.name, loc, H, 0, w, 7, {})
       }
     if (single) marks.push(...art)
-    else put('screen' + i, 'Створка ' + (i + 1), x, 0, 0, u, H, { engrave: art })
+    else
+      put('screen' + i, 'Створка ' + (i + 1), x, 0, 0, u, H, {
+        engrave: art,
+        cuts: [...(i ? links(6) : []), ...(i < n - 1 ? links(u - 6) : [])],
+      })
   }
   if (single)
     put('folio', 'Цельная ширма', 0, 0, 0, n * pitch - band, H, {
@@ -359,7 +408,7 @@ export function foldingScreen(p, add, round, team, emblem) {
   else
     zones.forEach(([x], i) =>
       put('flex' + i, 'Гибкая лента ' + (i + 1), x - 12, 0, -t, band + 24, H, {
-        cuts: slots(12),
+        cuts: [...slots(12), ...links(6), ...links(band + 18)],
         engrave: [
           [
             [12, 0],

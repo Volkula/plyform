@@ -151,6 +151,8 @@ export function parseProject(text) {
       ['tray', 'box', 'shelf', 'blank', 'bend', 'hinge', 'counter', 'kit', 'dungeon'].includes(p.type),
   )
   if ('tune' in p) checkTuning(p.tune, check, n)
+  if ('light' in p) check(typeof p.light === 'boolean')
+  if ('pinD' in p) n(p.pinD, 1.5, 3.5)
   if ('overlay' in p) check(typeof p.overlay === 'boolean')
   if ('overhang' in p) n(p.overhang, 0, 40)
   if ('lidGap' in p) n(p.lidGap, 0, 10)

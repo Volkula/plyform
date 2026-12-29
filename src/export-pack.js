@@ -1,3 +1,5 @@
+import { lightSteps } from './assembly-notes.js'
+import { recipe } from './kits.js'
 import { zipSync, strToU8 } from 'three/addons/libs/fflate.module.js'
 import { spacing } from './nesting.js'
 import { svg, dxf } from './io.js'
@@ -13,6 +15,7 @@ export function exportPack(p, sheets) {
     `Ширина реза ${p.kerf} мм уже учтена. Сначала ENGRAVE, затем CUT. Для каждого листа используйте один формат.`,
     '',
   ]
+  notes.push(...(lightSteps(p, p.type === 'kit' ? recipe(p.kit).kind : p.type) || []))
   if (p.type === 'dungeon') {
     const b = p.board
     notes.push(

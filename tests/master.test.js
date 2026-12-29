@@ -11,7 +11,12 @@ for (const id of ['folio', 'ribbon'])
     const p = example(id, 4)
     const flat = compute({ ...p, opening: 0 }),
       parts = compute({ ...p, opening: 85 })
-    assert.equal(parts.filter((q) => q.cuts.length).length, id === 'folio' ? 1 : 2)
+    assert.equal(parts.filter((q) => q.cuts.length > 10).length, id === 'folio' ? 1 : 2)
+    assert.equal(parts.filter((q) => q.id.startsWith('hook')).length, p.count)
+    assert.equal(
+      compute({ ...p, light: false }).filter((q) => q.cuts.length).length,
+      id === 'folio' ? 1 : 2,
+    )
     assert.deepEqual(
       parts.map((q) => q.tool),
       flat.map((q) => q.tool),

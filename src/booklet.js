@@ -1,3 +1,4 @@
+import { lightSteps } from './assembly-notes.js'
 import { scaleName } from './glyphs.js'
 import { zlibSync, strToU8 } from 'three/addons/libs/fflate.module.js'
 import { round, flatten } from './model.js'
@@ -418,6 +419,7 @@ export function guidePage(p, parts, page, create = makeCanvas) {
         blank: ['Сверьте ориентацию и размеры деталей с ведомостью.', 'Проверьте все стыки до склейки.'],
       }
       const steps =
+        lightSteps(p, kind) ||
         instructions[kind] ||
         (['scenery', 'pawn'].includes(kind)
           ? [
